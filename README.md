@@ -116,7 +116,7 @@ The batch launcher will automatically detect Python, install or update `yt-dlp` 
 
 1. Open your terminal or PowerShell in this folder:
    ```powershell
-   cd "c:\Users\aryan\Downloads\Youtube Downloads\youtube_video_download"
+   cd "c:\Users\username\Downloads\Youtube Downloads\youtube_video_download"
    ```
 
 2. *(Optional)* Activate your virtual environment:
