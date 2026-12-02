@@ -1,3 +1,7 @@
 ffmpeg.exe 
 ffplay.exe 
 ffprobe.exe
+
+YouTubeDownloader.WinUI3/bin/
+YouTubeDownloader.WinUI3/obj/
+YouTubeDownloader.WinUI3/tools/
