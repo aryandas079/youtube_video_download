@@ -6,3 +6,5 @@ YouTubeDownloader.WinUI3/bin/
 YouTubeDownloader.WinUI3/obj/
 YouTubeDownloader.WinUI3/tools/
 YouTubeDownloaderApp/
+__pycache__/
+downloads/
