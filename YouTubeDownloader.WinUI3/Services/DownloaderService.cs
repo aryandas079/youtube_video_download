@@ -51,10 +51,15 @@ public sealed class DownloaderService
     public string? FindExecutable(string exeName, bool searchPath = true)
     {
         var baseDir = AppContext.BaseDirectory;
+        var localToolsDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "YouTubeDownloader",
+            "tools");
         var candidates = new List<string>
         {
             Path.Combine(baseDir, exeName),
-            Path.Combine(baseDir, "tools", exeName)
+            Path.Combine(baseDir, "tools", exeName),
+            Path.Combine(localToolsDir, exeName)
         };
 
         var dir = new DirectoryInfo(baseDir);
@@ -95,7 +100,10 @@ public sealed class DownloaderService
         if (existing != null)
             return existing;
 
-        var toolsDir = Path.Combine(AppContext.BaseDirectory, "tools");
+        var toolsDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "YouTubeDownloader",
+            "tools");
         Directory.CreateDirectory(toolsDir);
         var targetPath = Path.Combine(toolsDir, "yt-dlp.exe");
 
