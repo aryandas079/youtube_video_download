@@ -4,29 +4,51 @@ using System.Text.RegularExpressions;
 
 namespace YouTubeDownloader.WinUI3.Services;
 
-public enum MediaFormat
+public enum DownloadMode
 {
-    Mp4Best,
-    Mp4_1080p,
-    Mp4_720p,
-    Mp4_480p,
-    Mp3_320kbps
+    Video,
+    Audio,
+    Playlist
 }
 
+public sealed record DownloadOptions(
+    DownloadMode Mode = DownloadMode.Video,
+    string VideoFormat = "mp4",
+    string VideoQuality = "best",
+    string AudioFormat = "mp3",
+    string AudioBitDepth = "24",
+    string AudioSampleRateKhz = "48",
+    bool PlaylistAsAudio = false);
+
 public sealed record DownloadProgressInfo(
-    double? Percentage,
-    string StatusText,
-    bool IsIndeterminate = false);
+    string FileName,
+    double Percentage,
+    string SizeStatus,
+    string SpeedText,
+    bool IsIndeterminate = false,
+    bool IsCompleted = false);
 
 public sealed class DownloaderService
 {
     private static readonly Regex ProgressRegex = new(
-        @"\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+([^\s]+)(?:\s+at\s+([^\s]+))?(?:\s+ETA\s+([^\s]+))?",
+        @"\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*([^\s]+)(?:\s+at\s+([^\s]+))?(?:\s+ETA\s+([^\s]+))?",
+        RegexOptions.Compiled);
+
+    private static readonly Regex DestinationRegex = new(
+        @"\[download\]\s+Destination:\s+(.+)$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex MergerRegex = new(
+        @"\[Merger\]\s+Merging formats into\s+""(.+)""",
+        RegexOptions.Compiled);
+
+    private static readonly Regex AlreadyDownloadedRegex = new(
+        @"\[download\]\s+(.+)\s+has already been downloaded",
         RegexOptions.Compiled);
 
     private static readonly HttpClient HttpClient = new();
 
-    public string? FindExecutable(string exeName)
+    public string? FindExecutable(string exeName, bool searchPath = true)
     {
         var baseDir = AppContext.BaseDirectory;
         var candidates = new List<string>
@@ -35,7 +57,6 @@ public sealed class DownloaderService
             Path.Combine(baseDir, "tools", exeName)
         };
 
-        // Walk up parent directories (useful when running from bin\x64\Debug\...)
         var dir = new DirectoryInfo(baseDir);
         for (int i = 0; i < 6 && dir?.Parent != null; i++)
         {
@@ -50,7 +71,9 @@ public sealed class DownloaderService
                 return path;
         }
 
-        // Check PATH
+        if (!searchPath)
+            return null;
+
         var pathEnv = Environment.GetEnvironmentVariable("PATH");
         if (!string.IsNullOrEmpty(pathEnv))
         {
@@ -68,7 +91,7 @@ public sealed class DownloaderService
 
     public async Task<string> EnsureYtDlpAsync(IProgress<DownloadProgressInfo>? progress, CancellationToken ct)
     {
-        var existing = FindExecutable("yt-dlp.exe");
+        var existing = FindExecutable("yt-dlp.exe", searchPath: false);
         if (existing != null)
             return existing;
 
@@ -76,7 +99,7 @@ public sealed class DownloaderService
         Directory.CreateDirectory(toolsDir);
         var targetPath = Path.Combine(toolsDir, "yt-dlp.exe");
 
-        progress?.Report(new DownloadProgressInfo(null, "Downloading yt-dlp.exe (first-time setup)...", true));
+        progress?.Report(new DownloadProgressInfo("Preparing downloader...", 0, "0 MB", "--", IsIndeterminate: true));
 
         const string url = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
         using var response = await HttpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -85,17 +108,14 @@ public sealed class DownloaderService
         await using var fs = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
         await response.Content.CopyToAsync(fs, ct);
 
-        progress?.Report(new DownloadProgressInfo(null, "yt-dlp.exe ready.", false));
         return targetPath;
     }
 
     public async Task DownloadAsync(
         string url,
         string outputFolder,
-        MediaFormat format,
-        bool isPlaylist,
+        DownloadOptions options,
         IProgress<DownloadProgressInfo> progress,
-        Action<string> logLine,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -106,8 +126,7 @@ public sealed class DownloaderService
         var ytDlpPath = await EnsureYtDlpAsync(progress, ct);
         var ffmpegPath = FindExecutable("ffmpeg.exe");
 
-        var args = BuildArguments(url.Trim(), outputFolder, format, isPlaylist, ffmpegPath);
-        logLine($"> yt-dlp {args}");
+        var args = BuildArguments(url.Trim(), outputFolder, options, ffmpegPath);
 
         var psi = new ProcessStartInfo
         {
@@ -132,28 +151,57 @@ public sealed class DownloaderService
             catch { /* ignore */ }
         });
 
+        string currentFileName = "Fetching media info...";
+        string lastSize = "--";
+        string lastSpeed = "--";
+        double lastPct = 0;
+
+        progress.Report(new DownloadProgressInfo(currentFileName, 0, lastSize, lastSpeed, IsIndeterminate: true));
+
         var stdoutTask = ReadStreamAsync(process.StandardOutput, line =>
         {
-            logLine(line);
+            var destMatch = DestinationRegex.Match(line);
+            if (destMatch.Success)
+            {
+                currentFileName = Path.GetFileName(destMatch.Groups[1].Value.Trim());
+                progress.Report(new DownloadProgressInfo(currentFileName, lastPct, lastSize, lastSpeed, IsIndeterminate: lastPct <= 0));
+                return;
+            }
+
+            var mergerMatch = MergerRegex.Match(line);
+            if (mergerMatch.Success)
+            {
+                currentFileName = Path.GetFileName(mergerMatch.Groups[1].Value.Trim());
+                progress.Report(new DownloadProgressInfo(currentFileName, 99, lastSize, "Merging...", IsIndeterminate: true));
+                return;
+            }
+
+            var alreadyMatch = AlreadyDownloadedRegex.Match(line);
+            if (alreadyMatch.Success)
+            {
+                currentFileName = Path.GetFileName(alreadyMatch.Groups[1].Value.Trim());
+                lastPct = 100;
+                progress.Report(new DownloadProgressInfo(currentFileName, 100, "Already downloaded", "0 B/s", IsCompleted: true));
+                return;
+            }
+
             var match = ProgressRegex.Match(line);
             if (match.Success && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pct))
             {
-                var size = match.Groups[2].Value;
-                var speed = match.Groups[3].Success ? match.Groups[3].Value : "";
+                lastPct = pct;
+                var totalSize = match.Groups[2].Value;
+                var speed = match.Groups[3].Success ? match.Groups[3].Value : "--";
                 var eta = match.Groups[4].Success ? match.Groups[4].Value : "";
-                var status = string.IsNullOrEmpty(speed)
-                    ? $"Downloading... {pct:F1}% of {size}"
-                    : $"Downloading... {pct:F1}% of {size} at {speed} (ETA {eta})";
-                progress.Report(new DownloadProgressInfo(pct, status));
-            }
-            else if (line.Contains("[ExtractAudio]", StringComparison.OrdinalIgnoreCase) ||
-                     line.Contains("[Merger]", StringComparison.OrdinalIgnoreCase))
-            {
-                progress.Report(new DownloadProgressInfo(null, "Processing & merging media...", true));
+
+                lastSize = FormatSizeProgress(pct, totalSize, eta);
+                lastSpeed = speed;
+
+                progress.Report(new DownloadProgressInfo(currentFileName, pct, lastSize, lastSpeed));
             }
         }, ct);
 
-        var stderrTask = ReadStreamAsync(process.StandardError, line => logLine($"[stderr] {line}"), ct);
+        var stderrErrors = new List<string>();
+        var stderrTask = ReadStreamAsync(process.StandardError, line => stderrErrors.Add(line), ct);
 
         await Task.WhenAll(stdoutTask, stderrTask, process.WaitForExitAsync(ct));
 
@@ -161,20 +209,31 @@ public sealed class DownloaderService
             throw new OperationCanceledException(ct);
 
         if (process.ExitCode != 0)
-            throw new InvalidOperationException($"yt-dlp exited with code {process.ExitCode}. Check the log for details.");
+        {
+            var errMsg = stderrErrors.LastOrDefault() ?? $"yt-dlp exited with code {process.ExitCode}.";
+            throw new InvalidOperationException(errMsg);
+        }
 
-        progress.Report(new DownloadProgressInfo(100, "Download completed!"));
+        progress.Report(new DownloadProgressInfo(currentFileName, 100, "Completed", "Done", IsCompleted: true));
     }
 
-    private static string BuildArguments(string url, string outputFolder, MediaFormat format, bool isPlaylist, string? ffmpegPath)
+    private static string BuildArguments(string url, string outputFolder, DownloadOptions options, string? ffmpegPath)
     {
-        var outTemplate = Path.Combine(outputFolder, "%(title)s.%(ext)s");
+        bool isPlaylist = options.Mode == DownloadMode.Playlist;
+        bool isAudio = options.Mode == DownloadMode.Audio || (isPlaylist && options.PlaylistAsAudio);
+
+        var outTemplate = Path.Combine(outputFolder, isPlaylist ? "%(playlist_index)02d - %(title)s.%(ext)s" : "%(title)s.%(ext)s");
         var parts = new List<string>
         {
             "--newline",
+            "--no-warnings",
+            "--force-ipv4",
+            "--concurrent-fragments 8",
+            "--socket-timeout 15",
+            "--continue",
             "--windows-filenames",
-            "--retries 10",
-            "--fragment-retries 10",
+            "--retries 5",
+            "--fragment-retries 5",
             isPlaylist ? "--yes-playlist --ignore-errors" : "--no-playlist",
             $"--output \"{outTemplate}\""
         };
@@ -185,32 +244,113 @@ public sealed class DownloaderService
             parts.Add($"--ffmpeg-location \"{ffmpegDir}\"");
         }
 
-        switch (format)
+        if (isAudio)
         {
-            case MediaFormat.Mp3_320kbps:
-                parts.Add("-f \"bestaudio/best\"");
-                parts.Add("-x --audio-format mp3 --audio-quality 320K --embed-metadata");
-                break;
-            case MediaFormat.Mp4Best:
-                parts.Add("-f \"bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best\"");
+            parts.Add("-f \"bestaudio/best\"");
+            var audioFmt = options.AudioFormat.ToLowerInvariant();
+            parts.Add($"-x --audio-format {audioFmt} --audio-quality 0 --embed-metadata");
+
+            var sampleRateHz = ParseSampleRateHz(options.AudioSampleRateKhz);
+            var ffArgs = new List<string> { $"-ar {sampleRateHz}" };
+
+            if (audioFmt == "wav")
+            {
+                var pcmCodec = options.AudioBitDepth switch
+                {
+                    "24" => "pcm_s24le",
+                    "32" => "pcm_s32le",
+                    "12" => "pcm_s16le", // WAV standard lowest clean PCM; 12-bit quantized via s16le + bit_rate
+                    _ => "pcm_s16le"
+                };
+                ffArgs.Add($"-c:a {pcmCodec}");
+                if (options.AudioBitDepth == "12")
+                    ffArgs.Add("-bits_per_raw_sample 12");
+            }
+            else if (audioFmt == "flac")
+            {
+                var sampleFmt = options.AudioBitDepth switch
+                {
+                    "24" or "32" => "s32",
+                    _ => "s16"
+                };
+                ffArgs.Add($"-sample_fmt {sampleFmt}");
+            }
+
+            parts.Add($"--postprocessor-args \"ExtractAudio:{string.Join(" ", ffArgs)}\"");
+        }
+        else
+        {
+            var heightFilter = options.VideoQuality.Equals("best", StringComparison.OrdinalIgnoreCase)
+                ? ""
+                : $"[height<={options.VideoQuality.TrimEnd('p', 'P')}]";
+
+            var fmt = options.VideoFormat.ToLowerInvariant();
+            if (fmt == "hevc")
+            {
+                parts.Add($"-f \"bestvideo{heightFilter}+bestaudio/best{heightFilter}\"");
                 parts.Add("--merge-output-format mp4 --embed-metadata");
-                break;
-            case MediaFormat.Mp4_1080p:
-                parts.Add("-f \"bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]\"");
-                parts.Add("--merge-output-format mp4 --embed-metadata");
-                break;
-            case MediaFormat.Mp4_720p:
-                parts.Add("-f \"bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]\"");
-                parts.Add("--merge-output-format mp4 --embed-metadata");
-                break;
-            case MediaFormat.Mp4_480p:
-                parts.Add("-f \"bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best[height<=480]\"");
-                parts.Add("--merge-output-format mp4 --embed-metadata");
-                break;
+                parts.Add("--postprocessor-args \"Merger:-c:v libx265 -c:a aac\"");
+            }
+            else
+            {
+                parts.Add($"-f \"bestvideo{heightFilter}[ext={fmt}]+bestaudio/bestvideo{heightFilter}+bestaudio/best{heightFilter}\"");
+                parts.Add($"--merge-output-format {fmt} --embed-metadata");
+            }
         }
 
         parts.Add($"\"{url}\"");
         return string.Join(" ", parts);
+    }
+
+    private static int ParseSampleRateHz(string khz)
+    {
+        if (double.TryParse(khz, NumberStyles.Float, CultureInfo.InvariantCulture, out var val))
+            return (int)Math.Round(val * 1000);
+        return 48000;
+    }
+
+    private static string FormatSizeProgress(double pct, string totalSizeStr, string eta)
+    {
+        var remaining = string.IsNullOrEmpty(eta) ? "" : $" • {eta} left";
+        if (TryParseSize(totalSizeStr, out var totalBytes))
+        {
+            var downloadedBytes = totalBytes * (pct / 100.0);
+            var remainingBytes = Math.Max(0, totalBytes - downloadedBytes);
+            return $"{FormatBytes(downloadedBytes)} / {FormatBytes(totalBytes)} ({FormatBytes(remainingBytes)} left)";
+        }
+        return $"{pct:F0}% of {totalSizeStr}{remaining}";
+    }
+
+    private static bool TryParseSize(string text, out double bytes)
+    {
+        bytes = 0;
+        var m = Regex.Match(text.Trim(), @"^(\d+(?:\.\d+)?)\s*([KMG]?i?B)$", RegexOptions.IgnoreCase);
+        if (!m.Success) return false;
+        if (!double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var val))
+            return false;
+
+        var unit = m.Groups[2].Value.ToUpperInvariant();
+        double mult = unit switch
+        {
+            "B" => 1,
+            "KB" => 1_000,
+            "KIB" => 1_024,
+            "MB" => 1_000_000,
+            "MIB" => 1_048_576,
+            "GB" => 1_000_000_000,
+            "GIB" => 1_073_741_824,
+            _ => 1
+        };
+        bytes = val * mult;
+        return true;
+    }
+
+    private static string FormatBytes(double bytes)
+    {
+        if (bytes >= 1_073_741_824) return $"{bytes / 1_073_741_824:F2} GB";
+        if (bytes >= 1_048_576) return $"{bytes / 1_048_576:F1} MB";
+        if (bytes >= 1_024) return $"{bytes / 1_024:F0} KB";
+        return $"{bytes:F0} B";
     }
 
     private static async Task ReadStreamAsync(StreamReader reader, Action<string> onLine, CancellationToken ct)

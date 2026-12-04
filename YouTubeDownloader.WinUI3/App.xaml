@@ -7,6 +7,20 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Strict Two-Color Theme: Storm Grey & WhiteSmoke -->
+            <SolidColorBrush x:Key="StormGreyBrush" Color="#708090" />
+            <SolidColorBrush x:Key="WhiteSmokeBrush" Color="#F5F5F5" />
+
+            <!-- Override WinUI control accents to strictly Storm Grey & WhiteSmoke -->
+            <SolidColorBrush x:Key="SystemAccentColor" Color="#708090" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#708090" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#708090" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#708090" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#708090" />
+            <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#F5F5F5" />
+            <SolidColorBrush x:Key="ProgressBarForeground" Color="#708090" />
+            <SolidColorBrush x:Key="ProgressBarBackground" Color="#F5F5F5" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

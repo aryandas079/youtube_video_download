@@ -4,217 +4,583 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="YouTube Downloader">
 
-    <Window.SystemBackdrop>
-        <MicaBackdrop />
-    </Window.SystemBackdrop>
+    <Grid Background="{StaticResource WhiteSmokeBrush}" RowDefinitions="Auto,Auto,*">
+        <!-- Dedicated Window Title Bar (Drag Region Only) -->
+        <Grid x:Name="AppTitleBar"
+              Grid.Row="0"
+              Height="32"
+              Padding="16,0"
+              Background="{StaticResource WhiteSmokeBrush}">
+            <TextBlock Text="YouTube Downloader"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource StormGreyBrush}"
+                       VerticalAlignment="Center" />
+        </Grid>
 
-    <Grid RowDefinitions="Auto,*">
-        <!-- Custom Title Bar -->
-        <Grid x:Name="AppTitleBar" Grid.Row="0" Height="44" Padding="18,0">
-            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <Border Background="{ThemeResource AccentFillColorDefaultBrush}"
-                        CornerRadius="6"
-                        Width="24"
-                        Height="24">
-                    <FontIcon Glyph="&#xE714;" FontSize="12" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <TextBlock Text="YouTube Downloader" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <!-- Top Navigation Bar (Clean Tabs + Settings Gear) -->
+        <Grid Grid.Row="1"
+              Height="60"
+              Padding="24,8"
+              Background="{StaticResource WhiteSmokeBrush}"
+              BorderBrush="{StaticResource StormGreyBrush}"
+              BorderThickness="0,0,0,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: Clean Equal-Width Tab Strip -->
+            <Border Grid.Column="0"
+                    BorderBrush="{StaticResource StormGreyBrush}"
+                    BorderThickness="1.5"
+                    CornerRadius="10"
+                    Padding="3"
+                    Width="290"
+                    Height="42"
+                    Background="{StaticResource WhiteSmokeBrush}"
+                    VerticalAlignment="Center">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="3">
+                    <Button x:Name="DownloaderNavButton"
+                            Grid.Column="0"
+                            Click="DownloaderNavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            CornerRadius="7"
+                            BorderThickness="0"
+                            Padding="0">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <FontIcon x:Name="DownloaderNavIcon" Glyph="&#xE896;" FontSize="15" />
+                            <TextBlock x:Name="DownloaderNavText"
+                                       Text="Downloader"
+                                       FontWeight="SemiBold"
+                                       FontSize="14" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="LibraryNavButton"
+                            Grid.Column="1"
+                            Click="LibraryNavButton_Click"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            CornerRadius="7"
+                            BorderThickness="0"
+                            Padding="0">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <FontIcon x:Name="LibraryNavIcon" Glyph="&#xE8F1;" FontSize="15" />
+                            <TextBlock x:Name="LibraryNavText"
+                                       Text="Library"
+                                       FontWeight="SemiBold"
+                                       FontSize="14" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Top Right: Info (i) Button + Settings Gear Icon -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="InfoButton"
+                        Click="InfoButton_Click"
+                        Background="{StaticResource WhiteSmokeBrush}"
+                        BorderBrush="{StaticResource StormGreyBrush}"
+                        BorderThickness="1.5"
+                        CornerRadius="10"
+                        Width="42"
+                        Height="42"
+                        Padding="0"
+                        ToolTipService.ToolTip="About">
+                    <FontIcon Glyph="&#xE946;" FontSize="17" Foreground="{StaticResource StormGreyBrush}" />
+                </Button>
+
+                <Button x:Name="SettingsButton"
+                        Click="SettingsButton_Click"
+                        Background="{StaticResource WhiteSmokeBrush}"
+                        BorderBrush="{StaticResource StormGreyBrush}"
+                        BorderThickness="1.5"
+                        CornerRadius="10"
+                        Width="42"
+                        Height="42"
+                        Padding="0"
+                        ToolTipService.ToolTip="Settings">
+                    <FontIcon Glyph="&#xE713;" FontSize="17" Foreground="{StaticResource StormGreyBrush}" />
+                </Button>
             </StackPanel>
         </Grid>
 
-        <!-- Main Content -->
-        <ScrollViewer Grid.Row="1" Padding="28,8,28,28">
-            <StackPanel Spacing="16" MaxWidth="780" HorizontalAlignment="Stretch">
+        <!-- Main Content Area -->
+        <Grid Grid.Row="2" Padding="24,20,24,24">
 
-                <!-- Hero Header Card -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        Padding="20">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-                        <Border Grid.Column="0"
-                                Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                CornerRadius="12"
-                                Width="48"
-                                Height="48"
-                                VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE896;" FontSize="22" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
+            <!-- VIEW 1: DOWNLOADER (Address Bar at Top) -->
+            <Grid x:Name="DownloaderView" Visibility="Visible">
+                <StackPanel VerticalAlignment="Top"
+                            HorizontalAlignment="Stretch"
+                            MaxWidth="820"
+                            Spacing="16">
 
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                            <TextBlock Text="Download Videos &amp; Audio" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="SemiBold" />
-                            <TextBlock Text="Save YouTube videos, playlists, or 320kbps MP3 audio with embedded metadata."
-                                       Style="{StaticResource BodyTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
+                    <!-- Top Row: Address Bar + Customizer Button + Download Button -->
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                        <TextBox x:Name="UrlTextBox"
+                                 Grid.Column="0"
+                                 Height="46"
+                                 FontSize="14"
+                                 PlaceholderText="Paste video, audio, or playlist link here..."
+                                 Background="{StaticResource WhiteSmokeBrush}"
+                                 Foreground="{StaticResource StormGreyBrush}"
+                                 BorderBrush="{StaticResource StormGreyBrush}"
+                                 BorderThickness="1.5"
+                                 CornerRadius="10"
+                                 Padding="14,11"
+                                 VerticalContentAlignment="Center" />
 
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <Border x:Name="FfmpegBadge"
-                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                    CornerRadius="12"
-                                    Padding="10,4">
-                                <TextBlock x:Name="FfmpegBadgeText" Text="ffmpeg" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
-                            </Border>
-                            <Border x:Name="YtDlpBadge"
-                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                                    CornerRadius="12"
-                                    Padding="10,4">
-                                <TextBlock x:Name="YtDlpBadgeText" Text="yt-dlp" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
-                            </Border>
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- URL & Format Card -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        Padding="20">
-                    <StackPanel Spacing="16">
-                        <StackPanel Spacing="8">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE71B;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                <TextBlock Text="Video or Playlist URL" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <!-- Customizer Button beside link -->
+                        <Button x:Name="CustomizerButton"
+                                Grid.Column="1"
+                                Height="46"
+                                CornerRadius="10"
+                                Background="{StaticResource WhiteSmokeBrush}"
+                                Foreground="{StaticResource StormGreyBrush}"
+                                BorderBrush="{StaticResource StormGreyBrush}"
+                                BorderThickness="1.5"
+                                Padding="14,0"
+                                ToolTipService.ToolTip="Customize format &amp; quality">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE9E9;" FontSize="15" Foreground="{StaticResource StormGreyBrush}" />
+                                <TextBlock x:Name="CustomizerSummaryText"
+                                           Text="MP4 • Best"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource StormGreyBrush}" />
                             </StackPanel>
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <TextBox x:Name="UrlTextBox"
-                                         Grid.Column="0"
-                                         PlaceholderText="https://www.youtube.com/watch?v=..."
-                                         VerticalAlignment="Center" />
-                                <Button x:Name="PasteButton"
-                                        Grid.Column="1"
-                                        Click="PasteButton_Click"
-                                        ToolTipService.ToolTip="Paste from clipboard">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE77F;" FontSize="14" />
-                                        <TextBlock Text="Paste" />
+
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedRight">
+                                    <Flyout.FlyoutPresenterStyle>
+                                        <Style TargetType="FlyoutPresenter">
+                                            <Setter Property="Background" Value="{StaticResource WhiteSmokeBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource StormGreyBrush}" />
+                                            <Setter Property="BorderThickness" Value="1.5" />
+                                            <Setter Property="CornerRadius" Value="12" />
+                                            <Setter Property="Padding" Value="16" />
+                                        </Style>
+                                    </Flyout.FlyoutPresenterStyle>
+
+                                    <StackPanel Width="340" Spacing="14" Background="{StaticResource WhiteSmokeBrush}">
+                                        <!-- Top Mode Tabs: Video | Audio | Playlist -->
+                                        <Border BorderBrush="{StaticResource StormGreyBrush}"
+                                                BorderThickness="1.5"
+                                                CornerRadius="8"
+                                                Padding="3"
+                                                Background="{StaticResource WhiteSmokeBrush}">
+                                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                                                <Button x:Name="ModeVideoTab"
+                                                        Grid.Column="0"
+                                                        HorizontalAlignment="Stretch"
+                                                        CornerRadius="6"
+                                                        BorderThickness="0"
+                                                        Padding="8,6"
+                                                        Click="ModeTab_Click"
+                                                        Tag="Video">
+                                                    <TextBlock Text="Video" FontSize="13" FontWeight="SemiBold" />
+                                                </Button>
+                                                <Button x:Name="ModeAudioTab"
+                                                        Grid.Column="1"
+                                                        HorizontalAlignment="Stretch"
+                                                        CornerRadius="6"
+                                                        BorderThickness="0"
+                                                        Padding="8,6"
+                                                        Click="ModeTab_Click"
+                                                        Tag="Audio">
+                                                    <TextBlock Text="Audio" FontSize="13" FontWeight="SemiBold" />
+                                                </Button>
+                                                <Button x:Name="ModePlaylistTab"
+                                                        Grid.Column="2"
+                                                        HorizontalAlignment="Stretch"
+                                                        CornerRadius="6"
+                                                        BorderThickness="0"
+                                                        Padding="8,6"
+                                                        Click="ModeTab_Click"
+                                                        Tag="Playlist">
+                                                    <TextBlock Text="Playlist" FontSize="13" FontWeight="SemiBold" />
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+
+                                        <!-- Playlist Type Selector (only shown in Playlist mode) -->
+                                        <StackPanel x:Name="PlaylistOptionsPanel" Visibility="Collapsed" Spacing="6">
+                                            <TextBlock Text="Download Playlist As"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{StaticResource StormGreyBrush}" />
+                                            <ComboBox x:Name="PlaylistTypeComboBox"
+                                                      HorizontalAlignment="Stretch"
+                                                      SelectedIndex="0"
+                                                      SelectionChanged="CustomizerSelection_Changed"
+                                                      Background="{StaticResource WhiteSmokeBrush}"
+                                                      Foreground="{StaticResource StormGreyBrush}"
+                                                      BorderBrush="{StaticResource StormGreyBrush}">
+                                                <ComboBoxItem Content="Video Playlist" Tag="video" />
+                                                <ComboBoxItem Content="Audio Playlist" Tag="audio" />
+                                            </ComboBox>
+                                        </StackPanel>
+
+                                        <!-- Video Options Panel -->
+                                        <StackPanel x:Name="VideoOptionsPanel" Visibility="Visible" Spacing="12">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="Video Format"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource StormGreyBrush}" />
+                                                <ComboBox x:Name="VideoFormatComboBox"
+                                                          HorizontalAlignment="Stretch"
+                                                          SelectedIndex="0"
+                                                          SelectionChanged="CustomizerSelection_Changed"
+                                                          Background="{StaticResource WhiteSmokeBrush}"
+                                                          Foreground="{StaticResource StormGreyBrush}"
+                                                          BorderBrush="{StaticResource StormGreyBrush}">
+                                                    <ComboBoxItem Content=".mp4 (Standard)" Tag="mp4" />
+                                                    <ComboBoxItem Content=".mkv (Matroska)" Tag="mkv" />
+                                                    <ComboBoxItem Content=".webm (VP9/AV1)" Tag="webm" />
+                                                    <ComboBoxItem Content=".mov (QuickTime)" Tag="mov" />
+                                                    <ComboBoxItem Content=".avi (AVI)" Tag="avi" />
+                                                    <ComboBoxItem Content=".mp4 (HEVC / H.265)" Tag="hevc" />
+                                                </ComboBox>
+                                            </StackPanel>
+
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="Video Quality"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource StormGreyBrush}" />
+                                                <ComboBox x:Name="VideoQualityComboBox"
+                                                          HorizontalAlignment="Stretch"
+                                                          SelectedIndex="0"
+                                                          SelectionChanged="CustomizerSelection_Changed"
+                                                          Background="{StaticResource WhiteSmokeBrush}"
+                                                          Foreground="{StaticResource StormGreyBrush}"
+                                                          BorderBrush="{StaticResource StormGreyBrush}">
+                                                    <ComboBoxItem Content="Best Available" Tag="best" />
+                                                    <ComboBoxItem Content="4320p (8K UHD)" Tag="4320p" />
+                                                    <ComboBoxItem Content="2160p (4K UHD)" Tag="2160p" />
+                                                    <ComboBoxItem Content="1440p (2K QHD)" Tag="1440p" />
+                                                    <ComboBoxItem Content="1080p (Full HD)" Tag="1080p" />
+                                                    <ComboBoxItem Content="720p (HD)" Tag="720p" />
+                                                    <ComboBoxItem Content="480p (SD)" Tag="480p" />
+                                                    <ComboBoxItem Content="360p" Tag="360p" />
+                                                    <ComboBoxItem Content="240p" Tag="240p" />
+                                                    <ComboBoxItem Content="144p" Tag="144p" />
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <!-- Audio Options Panel -->
+                                        <StackPanel x:Name="AudioOptionsPanel" Visibility="Collapsed" Spacing="12">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="Audio Format"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{StaticResource StormGreyBrush}" />
+                                                <ComboBox x:Name="AudioFormatComboBox"
+                                                          HorizontalAlignment="Stretch"
+                                                          SelectedIndex="0"
+                                                          SelectionChanged="CustomizerSelection_Changed"
+                                                          Background="{StaticResource WhiteSmokeBrush}"
+                                                          Foreground="{StaticResource StormGreyBrush}"
+                                                          BorderBrush="{StaticResource StormGreyBrush}">
+                                                    <ComboBoxItem Content=".mp3 (MP3)" Tag="mp3" />
+                                                    <ComboBoxItem Content=".wav (Lossless PCM)" Tag="wav" />
+                                                    <ComboBoxItem Content=".flac (Lossless FLAC)" Tag="flac" />
+                                                    <ComboBoxItem Content=".m4a (AAC/M4A)" Tag="m4a" />
+                                                    <ComboBoxItem Content=".aac (AAC)" Tag="aac" />
+                                                    <ComboBoxItem Content=".opus (Opus)" Tag="opus" />
+                                                    <ComboBoxItem Content=".ogg (Vorbis)" Tag="ogg" />
+                                                </ComboBox>
+                                            </StackPanel>
+
+                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                                <StackPanel Grid.Column="0" Spacing="6">
+                                                    <TextBlock Text="Bit Depth"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource StormGreyBrush}" />
+                                                    <ComboBox x:Name="AudioBitDepthComboBox"
+                                                              HorizontalAlignment="Stretch"
+                                                              SelectedIndex="0"
+                                                              SelectionChanged="CustomizerSelection_Changed"
+                                                              Background="{StaticResource WhiteSmokeBrush}"
+                                                              Foreground="{StaticResource StormGreyBrush}"
+                                                              BorderBrush="{StaticResource StormGreyBrush}">
+                                                        <ComboBoxItem Content="24-bit" Tag="24" />
+                                                        <ComboBoxItem Content="16-bit" Tag="16" />
+                                                        <ComboBoxItem Content="12-bit" Tag="12" />
+                                                        <ComboBoxItem Content="32-bit" Tag="32" />
+                                                    </ComboBox>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="1" Spacing="6">
+                                                    <TextBlock Text="Sample Rate"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{StaticResource StormGreyBrush}" />
+                                                    <ComboBox x:Name="AudioSampleRateComboBox"
+                                                              HorizontalAlignment="Stretch"
+                                                              SelectedIndex="2"
+                                                              SelectionChanged="CustomizerSelection_Changed"
+                                                              Background="{StaticResource WhiteSmokeBrush}"
+                                                              Foreground="{StaticResource StormGreyBrush}"
+                                                              BorderBrush="{StaticResource StormGreyBrush}">
+                                                        <ComboBoxItem Content="192 kHz" Tag="192" />
+                                                        <ComboBoxItem Content="96 kHz" Tag="96" />
+                                                        <ComboBoxItem Content="48 kHz" Tag="48" />
+                                                        <ComboBoxItem Content="44.1 kHz" Tag="44.1" />
+                                                        <ComboBoxItem Content="32 kHz" Tag="32" />
+                                                        <ComboBoxItem Content="22.05 kHz" Tag="22.05" />
+                                                    </ComboBox>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
                                     </StackPanel>
-                                </Button>
-                            </Grid>
-                        </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
 
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
-                            <ComboBox x:Name="FormatComboBox"
-                                      Grid.Column="0"
-                                      Header="Format &amp; Quality"
-                                      HorizontalAlignment="Stretch"
-                                      SelectedIndex="0">
-                                <ComboBoxItem Content="MP4 — Best Quality" Tag="Mp4Best" />
-                                <ComboBoxItem Content="MP4 — 1080p Full HD" Tag="Mp4_1080p" />
-                                <ComboBoxItem Content="MP4 — 720p HD" Tag="Mp4_720p" />
-                                <ComboBoxItem Content="MP4 — 480p SD" Tag="Mp4_480p" />
-                                <ComboBoxItem Content="MP3 — 320kbps Audio" Tag="Mp3_320kbps" />
-                            </ComboBox>
+                        <!-- Download Button -->
+                        <Button x:Name="DownloadButton"
+                                Grid.Column="2"
+                                Height="46"
+                                MinWidth="132"
+                                CornerRadius="10"
+                                Background="{StaticResource StormGreyBrush}"
+                                Foreground="{StaticResource WhiteSmokeBrush}"
+                                BorderThickness="0"
+                                Click="DownloadButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE896;" FontSize="16" Foreground="{StaticResource WhiteSmokeBrush}" />
+                                <TextBlock Text="Download"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource WhiteSmokeBrush}" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
 
-                            <ToggleSwitch x:Name="PlaylistToggle"
-                                          Grid.Column="1"
-                                          Header="Download Mode"
-                                          OnContent="Full Playlist"
-                                          OffContent="Single Video"
-                                          VerticalAlignment="Bottom" />
-                        </Grid>
-                    </StackPanel>
-                </Border>
+                    <!-- Active Download Card (Shown when downloading) -->
+                    <Border x:Name="ActiveDownloadCard"
+                            Visibility="Collapsed"
+                            Background="{StaticResource WhiteSmokeBrush}"
+                            BorderBrush="{StaticResource StormGreyBrush}"
+                            BorderThickness="1.5"
+                            CornerRadius="12"
+                            Padding="20">
+                        <StackPanel Spacing="10">
 
-                <!-- Save Location Card -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        Padding="20">
-                    <StackPanel Spacing="10">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE8B7;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock Text="Save Folder" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        </StackPanel>
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="FolderTextBox"
-                                     Grid.Column="0"
-                                     IsReadOnly="True" />
-                            <Button x:Name="BrowseButton"
-                                    Grid.Column="1"
-                                    Content="Browse..."
-                                    Click="BrowseButton_Click" />
-                            <Button x:Name="OpenFolderButton"
-                                    Grid.Column="2"
-                                    Click="OpenFolderButton_Click"
-                                    ToolTipService.ToolTip="Open downloads folder">
-                                <FontIcon Glyph="&#xE838;" FontSize="14" />
-                            </Button>
-                        </Grid>
-                    </StackPanel>
-                </Border>
+                            <!-- Top Row: File Name + Pause & Cross Buttons -->
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock x:Name="FileNameTextBlock"
+                                           Grid.Column="0"
+                                           Text="Preparing..."
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource StormGreyBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
 
-                <!-- Action & Progress Card -->
-                <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        Padding="20">
-                    <StackPanel Spacing="14">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <Button x:Name="DownloadButton"
-                                    Grid.Column="0"
-                                    Style="{StaticResource AccentButtonStyle}"
-                                    HorizontalAlignment="Stretch"
-                                    Height="42"
-                                    CornerRadius="8"
-                                    Click="DownloadButton_Click">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE896;" FontSize="16" />
-                                    <TextBlock Text="Download" FontWeight="SemiBold" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                    <!-- Pause / Resume Button -->
+                                    <Button x:Name="PauseResumeButton"
+                                            Click="PauseResumeButton_Click"
+                                            Width="34"
+                                            Height="34"
+                                            Padding="0"
+                                            CornerRadius="8"
+                                            Background="{StaticResource WhiteSmokeBrush}"
+                                            BorderBrush="{StaticResource StormGreyBrush}"
+                                            BorderThickness="1"
+                                            ToolTipService.ToolTip="Pause">
+                                        <FontIcon x:Name="PauseResumeIcon"
+                                                  Glyph="&#xE769;"
+                                                  FontSize="13"
+                                                  Foreground="{StaticResource StormGreyBrush}" />
+                                    </Button>
+
+                                    <!-- Cross (Cancel / Close) Button -->
+                                    <Button x:Name="CancelCloseButton"
+                                            Click="CancelCloseButton_Click"
+                                            Width="34"
+                                            Height="34"
+                                            Padding="0"
+                                            CornerRadius="8"
+                                            Background="{StaticResource WhiteSmokeBrush}"
+                                            BorderBrush="{StaticResource StormGreyBrush}"
+                                            BorderThickness="1"
+                                            ToolTipService.ToolTip="Cancel">
+                                        <FontIcon Glyph="&#xE711;"
+                                                  FontSize="13"
+                                                  Foreground="{StaticResource StormGreyBrush}" />
+                                    </Button>
                                 </StackPanel>
-                            </Button>
+                            </Grid>
 
-                            <Button x:Name="CancelButton"
-                                    Grid.Column="1"
-                                    Content="Cancel"
-                                    Height="42"
-                                    CornerRadius="8"
-                                    IsEnabled="False"
-                                    Click="CancelButton_Click" />
-                        </Grid>
+                            <!-- Percentage Completion on Top Right of Progress Bar -->
+                            <Grid>
+                                <TextBlock x:Name="PercentTextBlock"
+                                           HorizontalAlignment="Right"
+                                           Text="0%"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource StormGreyBrush}" />
+                            </Grid>
 
-                        <ProgressBar x:Name="DownloadProgressBar"
-                                     Minimum="0"
-                                     Maximum="100"
-                                     Value="0"
-                                     Visibility="Collapsed" />
+                            <!-- Progress Bar -->
+                            <Border BorderBrush="{StaticResource StormGreyBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="5"
+                                    Padding="1">
+                                <ProgressBar x:Name="DownloadProgressBar"
+                                             Minimum="0"
+                                             Maximum="100"
+                                             Value="0"
+                                             Height="8"
+                                             Foreground="{StaticResource StormGreyBrush}"
+                                             Background="{StaticResource WhiteSmokeBrush}" />
+                            </Border>
 
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock x:Name="StatusTextBlock"
-                                       Grid.Column="0"
-                                       Text="Ready"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       VerticalAlignment="Center" />
-                            <TextBlock x:Name="PercentTextBlock"
-                                       Grid.Column="1"
-                                       Text=""
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       FontWeight="SemiBold"
-                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                       VerticalAlignment="Center" />
-                        </Grid>
+                            <!-- Bottom Row: Size (Down/Remaining) on Left + Internet Speed on Right -->
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock x:Name="SizeTextBlock"
+                                           Grid.Column="0"
+                                           Text="--"
+                                           FontSize="12"
+                                           Foreground="{StaticResource StormGreyBrush}"
+                                           VerticalAlignment="Center" />
+
+                                <TextBlock x:Name="SpeedTextBlock"
+                                           Grid.Column="1"
+                                           Text="--"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource StormGreyBrush}"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Minimal Error / Notice Text (only when needed) -->
+                    <TextBlock x:Name="NoticeTextBlock"
+                               Visibility="Collapsed"
+                               FontSize="13"
+                               Foreground="{StaticResource StormGreyBrush}"
+                               HorizontalAlignment="Center"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <!-- VIEW 2: LIBRARY -->
+            <Grid x:Name="LibraryView" Visibility="Collapsed" RowDefinitions="Auto,*">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+                    <StackPanel Grid.Column="0" Spacing="2">
+                        <TextBlock Text="Library"
+                                   FontSize="22"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource StormGreyBrush}" />
+                        <TextBlock x:Name="LibraryPathTextBlock"
+                                   FontSize="12"
+                                   Foreground="{StaticResource StormGreyBrush}"
+                                   TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                </Border>
 
-                <!-- Activity Log -->
-                <Expander Header="Activity Log" HorizontalAlignment="Stretch" IsExpanded="False" CornerRadius="12">
-                    <TextBox x:Name="LogTextBox"
-                             IsReadOnly="True"
-                             AcceptsReturn="True"
-                             TextWrapping="Wrap"
-                             Height="180"
-                             FontFamily="Consolas"
-                             FontSize="12"
-                             ScrollViewer.VerticalScrollBarVisibility="Auto" />
-                </Expander>
+                    <Button Grid.Column="1"
+                            Click="OpenLibraryFolderButton_Click"
+                            Background="{StaticResource StormGreyBrush}"
+                            Foreground="{StaticResource WhiteSmokeBrush}"
+                            CornerRadius="8"
+                            Padding="14,8"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE838;" FontSize="14" Foreground="{StaticResource WhiteSmokeBrush}" />
+                            <TextBlock Text="Open Folder" Foreground="{StaticResource WhiteSmokeBrush}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
 
-            </StackPanel>
-        </ScrollViewer>
+                <ListView x:Name="LibraryListView"
+                          Grid.Row="1"
+                          SelectionMode="None">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0,5" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource WhiteSmokeBrush}"
+                                    BorderBrush="{StaticResource StormGreyBrush}"
+                                    BorderThickness="1.5"
+                                    CornerRadius="12"
+                                    Padding="18,14">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="16"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource StormGreyBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding SizeText}"
+                                                   FontSize="13"
+                                                   Foreground="{StaticResource StormGreyBrush}" />
+                                    </StackPanel>
+
+                                    <Button Grid.Column="1"
+                                            Tag="{Binding FullPath}"
+                                            Click="DeleteLibraryItem_Click"
+                                            Background="{StaticResource WhiteSmokeBrush}"
+                                            Foreground="{StaticResource StormGreyBrush}"
+                                            BorderBrush="{StaticResource StormGreyBrush}"
+                                            BorderThickness="1.5"
+                                            CornerRadius="8"
+                                            Height="38"
+                                            Padding="14,0"
+                                            VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE74D;" FontSize="14" Foreground="{StaticResource StormGreyBrush}" />
+                                            <TextBlock Text="Delete" Foreground="{StaticResource StormGreyBrush}" FontSize="13" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Grid.Column="2"
+                                            Tag="{Binding FullPath}"
+                                            Click="OpenLibraryItem_Click"
+                                            Background="{StaticResource StormGreyBrush}"
+                                            Foreground="{StaticResource WhiteSmokeBrush}"
+                                            BorderThickness="0"
+                                            CornerRadius="8"
+                                            Height="38"
+                                            Padding="18,0"
+                                            VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE8A7;" FontSize="14" Foreground="{StaticResource WhiteSmokeBrush}" />
+                                            <TextBlock Text="Open" Foreground="{StaticResource WhiteSmokeBrush}" FontSize="13" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <TextBlock x:Name="EmptyLibraryTextBlock"
+                           Grid.Row="1"
+                           Text="No downloaded files in this folder yet."
+                           FontSize="14"
+                           Foreground="{StaticResource StormGreyBrush}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Visibility="Collapsed" />
+            </Grid>
+
+        </Grid>
     </Grid>
 </Window>

@@ -1,75 +1,293 @@
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Windows.ApplicationModel.DataTransfer;
+using Microsoft.UI.Xaml.Media;
 using Windows.Storage.Pickers;
+using Windows.UI;
 using WinRT.Interop;
 using YouTubeDownloader.WinUI3.Services;
 
 namespace YouTubeDownloader.WinUI3;
 
+public sealed record LibraryItem(string Name, string FullPath, string SizeText);
+
 public sealed partial class MainWindow : Window
 {
+    private static readonly SolidColorBrush StormGreyBrush = new(Color.FromArgb(255, 112, 128, 144));
+    private static readonly SolidColorBrush WhiteSmokeBrush = new(Color.FromArgb(255, 245, 245, 245));
+
     private readonly DownloaderService _downloader = new();
     private CancellationTokenSource? _cts;
+    private string _downloadDirectory;
+    private string? _activeUrl;
+    private bool _isDownloading;
+    private bool _isPaused;
+    private bool _isInitialized;
+    private DownloadMode _selectedMode = DownloadMode.Video;
 
     public MainWindow()
     {
         InitializeComponent();
+        _isInitialized = true;
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(860, 580));
 
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(840, 720));
+        var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
+        if (File.Exists(icoPath))
+            AppWindow.SetIcon(icoPath);
 
-        var defaultDownloads = Path.Combine(
+        var stormGrey = Color.FromArgb(255, 112, 128, 144);
+        var whiteSmoke = Color.FromArgb(255, 245, 245, 245);
+        var titleBar = AppWindow.TitleBar;
+        titleBar.ButtonBackgroundColor = whiteSmoke;
+        titleBar.ButtonForegroundColor = stormGrey;
+        titleBar.ButtonInactiveBackgroundColor = whiteSmoke;
+        titleBar.ButtonInactiveForegroundColor = stormGrey;
+        titleBar.ButtonHoverBackgroundColor = stormGrey;
+        titleBar.ButtonHoverForegroundColor = whiteSmoke;
+
+        _downloadDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             "Downloads",
             "YouTubeDownloader");
-        FolderTextBox.Text = defaultDownloads;
+        Directory.CreateDirectory(_downloadDirectory);
 
-        var ffmpegFound = _downloader.FindExecutable("ffmpeg.exe") != null;
-        var ytdlpFound = _downloader.FindExecutable("yt-dlp.exe") != null;
-        FfmpegBadgeText.Text = ffmpegFound ? "ffmpeg: ready" : "ffmpeg: missing";
-        YtDlpBadgeText.Text = ytdlpFound ? "yt-dlp: ready" : "yt-dlp: auto";
-        StatusTextBlock.Text = "Ready to download.";
+        UpdateNavHighlight(isLibrary: false);
+        UpdateCustomizerUI();
     }
 
-    private async void PasteButton_Click(object sender, RoutedEventArgs e)
+    private void DownloaderNavButton_Click(object sender, RoutedEventArgs e)
     {
-        var package = Clipboard.GetContent();
-        if (package.Contains(StandardDataFormats.Text))
+        DownloaderView.Visibility = Visibility.Visible;
+        LibraryView.Visibility = Visibility.Collapsed;
+        UpdateNavHighlight(isLibrary: false);
+    }
+
+    private void LibraryNavButton_Click(object sender, RoutedEventArgs e)
+    {
+        DownloaderView.Visibility = Visibility.Collapsed;
+        LibraryView.Visibility = Visibility.Visible;
+        UpdateNavHighlight(isLibrary: true);
+        RefreshLibrary();
+    }
+
+    private void UpdateNavHighlight(bool isLibrary)
+    {
+        DownloaderNavButton.Background = isLibrary ? WhiteSmokeBrush : StormGreyBrush;
+        DownloaderNavText.Foreground = isLibrary ? StormGreyBrush : WhiteSmokeBrush;
+        DownloaderNavIcon.Foreground = isLibrary ? StormGreyBrush : WhiteSmokeBrush;
+
+        LibraryNavButton.Background = isLibrary ? StormGreyBrush : WhiteSmokeBrush;
+        LibraryNavText.Foreground = isLibrary ? WhiteSmokeBrush : StormGreyBrush;
+        LibraryNavIcon.Foreground = isLibrary ? WhiteSmokeBrush : StormGreyBrush;
+    }
+
+    private void ModeTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string modeStr && Enum.TryParse<DownloadMode>(modeStr, out var mode))
         {
-            var text = await package.GetTextAsync();
-            UrlTextBox.Text = text.Trim();
+            _selectedMode = mode;
+            UpdateCustomizerUI();
         }
     }
 
-    private async void BrowseButton_Click(object sender, RoutedEventArgs e)
+    private void CustomizerSelection_Changed(object sender, SelectionChangedEventArgs e)
     {
-        var picker = new FolderPicker();
-        picker.SuggestedStartLocation = PickerLocationId.Downloads;
-        picker.FileTypeFilter.Add("*");
+        if (!_isInitialized)
+            return;
+        UpdateCustomizerUI();
+    }
 
-        var hwnd = WindowNative.GetWindowHandle(this);
-        InitializeWithWindow.Initialize(picker, hwnd);
+    private void UpdateCustomizerUI()
+    {
+        if (!_isInitialized)
+            return;
 
-        var folder = await picker.PickSingleFolderAsync();
-        if (folder != null)
+        StyleModeTab(ModeVideoTab, _selectedMode == DownloadMode.Video);
+        StyleModeTab(ModeAudioTab, _selectedMode == DownloadMode.Audio);
+        StyleModeTab(ModePlaylistTab, _selectedMode == DownloadMode.Playlist);
+
+        bool isPlaylist = _selectedMode == DownloadMode.Playlist;
+        bool playlistAsAudio = (PlaylistTypeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "audio";
+        bool showAudio = _selectedMode == DownloadMode.Audio || (isPlaylist && playlistAsAudio);
+
+        PlaylistOptionsPanel.Visibility = isPlaylist ? Visibility.Visible : Visibility.Collapsed;
+        VideoOptionsPanel.Visibility = showAudio ? Visibility.Collapsed : Visibility.Visible;
+        AudioOptionsPanel.Visibility = showAudio ? Visibility.Visible : Visibility.Collapsed;
+
+        var opts = GetCurrentDownloadOptions();
+        if (showAudio)
         {
-            FolderTextBox.Text = folder.Path;
+            var prefix = isPlaylist ? "Playlist • " : "";
+            CustomizerSummaryText.Text = $"{prefix}{opts.AudioFormat.ToUpperInvariant()} • {opts.AudioBitDepth}b/{opts.AudioSampleRateKhz}k";
+        }
+        else
+        {
+            var prefix = isPlaylist ? "Playlist • " : "";
+            var qual = opts.VideoQuality.Equals("best", StringComparison.OrdinalIgnoreCase) ? "Best" : opts.VideoQuality;
+            CustomizerSummaryText.Text = $"{prefix}{opts.VideoFormat.ToUpperInvariant()} • {qual}";
         }
     }
 
-    private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
+    private static void StyleModeTab(Button btn, bool active)
     {
-        var path = FolderTextBox.Text;
-        Directory.CreateDirectory(path);
-        Process.Start(new ProcessStartInfo
+        btn.Background = active ? StormGreyBrush : WhiteSmokeBrush;
+        btn.Foreground = active ? WhiteSmokeBrush : StormGreyBrush;
+        if (btn.Content is TextBlock tb)
+            tb.Foreground = active ? WhiteSmokeBrush : StormGreyBrush;
+    }
+
+    private DownloadOptions GetCurrentDownloadOptions()
+    {
+        var videoFmt = (VideoFormatComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "mp4";
+        var videoQual = (VideoQualityComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "best";
+        var audioFmt = (AudioFormatComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "mp3";
+        var audioBits = (AudioBitDepthComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "24";
+        var audioKhz = (AudioSampleRateComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "48";
+        var playlistAudio = (PlaylistTypeComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "audio";
+
+        return new DownloadOptions(
+            Mode: _selectedMode,
+            VideoFormat: videoFmt,
+            VideoQuality: videoQual,
+            AudioFormat: audioFmt,
+            AudioBitDepth: audioBits,
+            AudioSampleRateKhz: audioKhz,
+            PlaylistAsAudio: playlistAudio);
+    }
+
+    private async void InfoButton_Click(object sender, RoutedEventArgs e)
+    {
+        var panel = new StackPanel
         {
-            FileName = path,
-            UseShellExecute = true
-        });
+            Spacing = 10,
+            Background = WhiteSmokeBrush,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "Developed by Aryan Das",
+                    FontSize = 16,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Foreground = StormGreyBrush
+                },
+                new TextBlock
+                {
+                    Text = "Follow me on my socials:",
+                    FontSize = 13,
+                    Foreground = StormGreyBrush,
+                    Margin = new Thickness(0, 4, 0, 0)
+                },
+                CreateSocialLink("LinkedIn  @iam-aryandas", "https://www.linkedin.com/in/iam-aryandas"),
+                CreateSocialLink("GitHub  @aryandas079", "https://github.com/aryandas079"),
+                CreateSocialLink("Instagram  @iam_aryandas", "https://www.instagram.com/iam_aryandas")
+            }
+        };
+
+        var dialog = new ContentDialog
+        {
+            Title = "About",
+            Content = panel,
+            CloseButtonText = "Close",
+            DefaultButton = ContentDialogButton.Close,
+            Background = WhiteSmokeBrush,
+            Foreground = StormGreyBrush,
+            XamlRoot = Content.XamlRoot
+        };
+
+        await dialog.ShowAsync();
+    }
+
+    private static HyperlinkButton CreateSocialLink(string label, string url)
+    {
+        return new HyperlinkButton
+        {
+            Content = label,
+            NavigateUri = new Uri(url),
+            Foreground = StormGreyBrush,
+            Padding = new Thickness(0, 2, 0, 2)
+        };
+    }
+
+    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var pathBox = new TextBox
+        {
+            Text = _downloadDirectory,
+            IsReadOnly = true,
+            Background = WhiteSmokeBrush,
+            Foreground = StormGreyBrush,
+            BorderBrush = StormGreyBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8)
+        };
+
+        var browseBtn = new Button
+        {
+            Content = "Choose Folder...",
+            Background = StormGreyBrush,
+            Foreground = WhiteSmokeBrush,
+            CornerRadius = new CornerRadius(8),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+
+        browseBtn.Click += async (_, _) =>
+        {
+            var picker = new FolderPicker
+            {
+                SuggestedStartLocation = PickerLocationId.Downloads
+            };
+            picker.FileTypeFilter.Add("*");
+
+            var hwnd = WindowNative.GetWindowHandle(this);
+            InitializeWithWindow.Initialize(picker, hwnd);
+
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder != null)
+            {
+                pathBox.Text = folder.Path;
+            }
+        };
+
+        var panel = new StackPanel
+        {
+            Spacing = 12,
+            Background = WhiteSmokeBrush,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "Download Directory",
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Foreground = StormGreyBrush
+                },
+                pathBox,
+                browseBtn
+            }
+        };
+
+        var dialog = new ContentDialog
+        {
+            Title = "Settings",
+            Content = panel,
+            PrimaryButtonText = "Save",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+            Background = WhiteSmokeBrush,
+            Foreground = StormGreyBrush,
+            XamlRoot = Content.XamlRoot
+        };
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(pathBox.Text))
+        {
+            _downloadDirectory = pathBox.Text;
+            Directory.CreateDirectory(_downloadDirectory);
+            if (LibraryView.Visibility == Visibility.Visible)
+                RefreshLibrary();
+        }
     }
 
     private async void DownloadButton_Click(object sender, RoutedEventArgs e)
@@ -77,30 +295,42 @@ public sealed partial class MainWindow : Window
         var url = UrlTextBox.Text?.Trim();
         if (string.IsNullOrEmpty(url))
         {
-            StatusTextBlock.Text = "Please enter a YouTube URL first.";
+            ShowNotice("Please paste a valid video, audio, or playlist link.");
             return;
         }
 
-        var selectedItem = FormatComboBox.SelectedItem as ComboBoxItem;
-        var formatTag = selectedItem?.Tag?.ToString() ?? "Mp4Best";
-        var format = Enum.Parse<MediaFormat>(formatTag);
+        _activeUrl = url;
+        _isPaused = false;
+        await StartDownloadAsync(url);
+    }
 
-        SetDownloadingState(true);
-        LogTextBox.Text = string.Empty;
+    private async Task StartDownloadAsync(string url)
+    {
+        HideNotice();
+        _isDownloading = true;
+        DownloadButton.IsEnabled = false;
+        CustomizerButton.IsEnabled = false;
+        UrlTextBox.IsEnabled = false;
+        ActiveDownloadCard.Visibility = Visibility.Visible;
+        PauseResumeButton.IsEnabled = true;
+        PauseResumeIcon.Glyph = "\uE769";
+        ToolTipService.SetToolTip(PauseResumeButton, "Pause");
+
         _cts = new CancellationTokenSource();
+        var options = GetCurrentDownloadOptions();
 
         var progress = new Progress<DownloadProgressInfo>(info =>
         {
-            StatusTextBlock.Text = info.StatusText;
+            FileNameTextBlock.Text = info.FileName;
             DownloadProgressBar.IsIndeterminate = info.IsIndeterminate;
-            if (info.Percentage.HasValue)
+            DownloadProgressBar.Value = info.Percentage;
+            PercentTextBlock.Text = $"{info.Percentage:F0}%";
+            SizeTextBlock.Text = info.SizeStatus;
+            SpeedTextBlock.Text = info.SpeedText;
+
+            if (info.IsCompleted)
             {
-                DownloadProgressBar.Value = info.Percentage.Value;
-                PercentTextBlock.Text = $"{info.Percentage.Value:F0}%";
-            }
-            else
-            {
-                PercentTextBlock.Text = string.Empty;
+                PauseResumeButton.IsEnabled = false;
             }
         });
 
@@ -108,53 +338,171 @@ public sealed partial class MainWindow : Window
         {
             await _downloader.DownloadAsync(
                 url,
-                FolderTextBox.Text,
-                format,
-                PlaylistToggle.IsOn,
+                _downloadDirectory,
+                options,
                 progress,
-                line => DispatcherQueue.TryEnqueue(() =>
-                {
-                    LogTextBox.Text += line + Environment.NewLine;
-                }),
                 _cts.Token);
         }
         catch (OperationCanceledException)
         {
-            StatusTextBlock.Text = "Download cancelled.";
+            if (_isPaused)
+            {
+                SpeedTextBlock.Text = "Paused";
+            }
+            else
+            {
+                ActiveDownloadCard.Visibility = Visibility.Collapsed;
+            }
         }
         catch (Exception ex)
         {
-            StatusTextBlock.Text = $"Error: {ex.Message}";
+            ShowNotice($"Error: {ex.Message}");
+            ActiveDownloadCard.Visibility = Visibility.Collapsed;
         }
         finally
         {
-            SetDownloadingState(false);
+            _isDownloading = false;
+            if (!_isPaused)
+            {
+                DownloadButton.IsEnabled = true;
+                CustomizerButton.IsEnabled = true;
+                UrlTextBox.IsEnabled = true;
+            }
             _cts?.Dispose();
             _cts = null;
         }
     }
 
-    private void CancelButton_Click(object sender, RoutedEventArgs e)
+    private async void PauseResumeButton_Click(object sender, RoutedEventArgs e)
     {
-        _cts?.Cancel();
-        CancelButton.IsEnabled = false;
-        StatusTextBlock.Text = "Cancelling...";
+        if (_isDownloading && !_isPaused)
+        {
+            _isPaused = true;
+            _cts?.Cancel();
+            PauseResumeIcon.Glyph = "\uE768";
+            ToolTipService.SetToolTip(PauseResumeButton, "Resume");
+            SpeedTextBlock.Text = "Paused";
+        }
+        else if (_isPaused && !string.IsNullOrEmpty(_activeUrl))
+        {
+            _isPaused = false;
+            await StartDownloadAsync(_activeUrl);
+        }
     }
 
-    private void SetDownloadingState(bool isDownloading)
+    private void CancelCloseButton_Click(object sender, RoutedEventArgs e)
     {
-        DownloadButton.IsEnabled = !isDownloading;
-        CancelButton.IsEnabled = isDownloading;
-        UrlTextBox.IsEnabled = !isDownloading;
-        FormatComboBox.IsEnabled = !isDownloading;
-        PlaylistToggle.IsEnabled = !isDownloading;
-        BrowseButton.IsEnabled = !isDownloading;
-
-        DownloadProgressBar.Visibility = isDownloading ? Visibility.Visible : Visibility.Collapsed;
-        if (!isDownloading)
+        _isPaused = false;
+        if (_isDownloading)
         {
-            DownloadProgressBar.IsIndeterminate = false;
-            DownloadProgressBar.Value = 0;
+            _cts?.Cancel();
         }
+        else
+        {
+            ActiveDownloadCard.Visibility = Visibility.Collapsed;
+            DownloadButton.IsEnabled = true;
+            CustomizerButton.IsEnabled = true;
+            UrlTextBox.IsEnabled = true;
+        }
+    }
+
+    private void RefreshLibrary()
+    {
+        LibraryPathTextBlock.Text = _downloadDirectory;
+        Directory.CreateDirectory(_downloadDirectory);
+
+        var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".mp4", ".mkv", ".webm", ".mov", ".avi",
+            ".mp3", ".wav", ".flac", ".m4a", ".aac", ".opus", ".ogg"
+        };
+
+        var files = new DirectoryInfo(_downloadDirectory)
+            .GetFiles()
+            .Where(f => extensions.Contains(f.Extension))
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .Select(f => new LibraryItem(f.Name, f.FullName, FormatFileSize(f.Length)))
+            .ToList();
+
+        LibraryListView.ItemsSource = files;
+        EmptyLibraryTextBlock.Visibility = files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OpenLibraryFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(_downloadDirectory);
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = _downloadDirectory,
+            UseShellExecute = true
+        });
+    }
+
+    private void OpenLibraryItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string path && File.Exists(path))
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = path,
+                UseShellExecute = true
+            });
+        }
+    }
+
+    private async void DeleteLibraryItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string path || !File.Exists(path))
+            return;
+
+        var fileName = Path.GetFileName(path);
+        var dialog = new ContentDialog
+        {
+            Title = "Delete File",
+            Content = new TextBlock
+            {
+                Text = $"Are you sure you want to delete \"{fileName}\"?",
+                Foreground = StormGreyBrush,
+                TextWrapping = TextWrapping.Wrap
+            },
+            PrimaryButtonText = "Delete",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+            Background = WhiteSmokeBrush,
+            Foreground = StormGreyBrush,
+            XamlRoot = Content.XamlRoot
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            try
+            {
+                File.Delete(path);
+                RefreshLibrary();
+            }
+            catch (Exception ex)
+            {
+                ShowNotice($"Could not delete file: {ex.Message}");
+            }
+        }
+    }
+
+    private void ShowNotice(string message)
+    {
+        NoticeTextBlock.Text = message;
+        NoticeTextBlock.Visibility = Visibility.Visible;
+    }
+
+    private void HideNotice()
+    {
+        NoticeTextBlock.Visibility = Visibility.Collapsed;
+    }
+
+    private static string FormatFileSize(long bytes)
+    {
+        if (bytes >= 1_073_741_824) return $"{bytes / 1_073_741_824.0:F2} GB";
+        if (bytes >= 1_048_576) return $"{bytes / 1_048_576.0:F1} MB";
+        if (bytes >= 1_024) return $"{bytes / 1_024.0:F0} KB";
+        return $"{bytes} B";
     }
 }
