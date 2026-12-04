@@ -24,6 +24,8 @@ public sealed partial class MainWindow : Window
     private bool _isPaused;
     private bool _isInitialized;
     private DownloadMode _selectedMode = DownloadMode.Video;
+    private List<string> _allSupportedSites = new();
+    private string? _selectedOtherSite;
 
     public MainWindow()
     {
@@ -56,10 +58,86 @@ public sealed partial class MainWindow : Window
 
         UpdateNavHighlight(isLibrary: false);
         UpdateCustomizerUI();
+        LoadSupportedSites();
+    }
+
+    private void LoadSupportedSites()
+    {
+        var sitesPath = Path.Combine(AppContext.BaseDirectory, "Assets", "supported_sites.txt");
+        if (File.Exists(sitesPath))
+        {
+            _allSupportedSites = File.ReadAllLines(sitesPath)
+                .Select(l => l.Trim())
+                .Where(l => !string.IsNullOrWhiteSpace(l))
+                .ToList();
+        }
+        FilterSupportedSites(string.Empty);
+    }
+
+    private void FilterSupportedSites(string query)
+    {
+        var filtered = string.IsNullOrWhiteSpace(query)
+            ? _allSupportedSites
+            : _allSupportedSites
+                .Where(s => s.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+        SitesListView.ItemsSource = filtered;
+        SiteCountTextBlock.Text = $"{filtered.Count:N0} supported sites (yt-dlp)";
+    }
+
+    private void SiteSearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        FilterSupportedSites(SiteSearchTextBox.Text);
+    }
+
+    private void SitesListView_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not string siteName)
+            return;
+
+        _selectedOtherSite = siteName;
+        SitesFlyout.Hide();
+
+        // Switch to Downloader view for this selected site
+        DownloaderView.Visibility = Visibility.Visible;
+        LibraryView.Visibility = Visibility.Collapsed;
+        UpdateNavHighlight(isLibrary: false);
+        ApplySelectedSiteUI();
+    }
+
+    private void ApplySelectedSiteUI()
+    {
+        if (string.IsNullOrEmpty(_selectedOtherSite))
+        {
+            SitesDropdownText.Text = "Other Sites";
+            SitesDropdownButton.Background = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+            SitesDropdownText.Foreground = new SolidColorBrush(Color.FromArgb(255, 44, 62, 80));
+            SitesDropdownIcon.Foreground = new SolidColorBrush(Color.FromArgb(255, 78, 107, 138));
+            SitesDropdownChevron.Foreground = new SolidColorBrush(Color.FromArgb(255, 100, 116, 139));
+
+            UrlTextBox.PlaceholderText = "Paste video, audio, or playlist link here...";
+            HeroTitleTextBlock.Text = "Download YouTube Videos";
+            HeroSubtitleTextBlock.Text = "Paste a YouTube video, audio, or playlist link above and click Download.";
+        }
+        else
+        {
+            SitesDropdownText.Text = _selectedOtherSite;
+            SitesDropdownButton.Background = new SolidColorBrush(Color.FromArgb(255, 78, 107, 138));
+            SitesDropdownText.Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+            SitesDropdownIcon.Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+            SitesDropdownChevron.Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+
+            UrlTextBox.PlaceholderText = $"Paste {_selectedOtherSite} link here...";
+            HeroTitleTextBlock.Text = $"Download from {_selectedOtherSite}";
+            HeroSubtitleTextBlock.Text = $"Paste a {_selectedOtherSite} link above, pick Video/Audio options, and click Download.";
+        }
     }
 
     private void DownloaderNavButton_Click(object sender, RoutedEventArgs e)
     {
+        _selectedOtherSite = null;
+        ApplySelectedSiteUI();
         DownloaderView.Visibility = Visibility.Visible;
         LibraryView.Visibility = Visibility.Collapsed;
         UpdateNavHighlight(isLibrary: false);
@@ -75,13 +153,13 @@ public sealed partial class MainWindow : Window
 
     private void UpdateNavHighlight(bool isLibrary)
     {
-        DownloaderNavButton.Background = isLibrary ? WhiteSmokeBrush : StormGreyBrush;
-        DownloaderNavText.Foreground = isLibrary ? StormGreyBrush : WhiteSmokeBrush;
-        DownloaderNavIcon.Foreground = isLibrary ? StormGreyBrush : WhiteSmokeBrush;
+        DownloaderNavButton.Background = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 248, 250, 252)) : new SolidColorBrush(Color.FromArgb(255, 78, 107, 138));
+        DownloaderNavText.Foreground = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 44, 62, 80)) : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+        DownloaderNavIcon.Foreground = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 78, 107, 138)) : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
 
-        LibraryNavButton.Background = isLibrary ? StormGreyBrush : WhiteSmokeBrush;
-        LibraryNavText.Foreground = isLibrary ? WhiteSmokeBrush : StormGreyBrush;
-        LibraryNavIcon.Foreground = isLibrary ? WhiteSmokeBrush : StormGreyBrush;
+        LibraryNavButton.Background = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 78, 107, 138)) : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
+        LibraryNavText.Foreground = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)) : new SolidColorBrush(Color.FromArgb(255, 44, 62, 80));
+        LibraryNavIcon.Foreground = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)) : new SolidColorBrush(Color.FromArgb(255, 78, 107, 138));
     }
 
     private void ModeTab_Click(object sender, RoutedEventArgs e)
@@ -311,6 +389,7 @@ public sealed partial class MainWindow : Window
         DownloadButton.IsEnabled = false;
         CustomizerButton.IsEnabled = false;
         UrlTextBox.IsEnabled = false;
+        DownloaderHeroState.Visibility = Visibility.Collapsed;
         ActiveDownloadCard.Visibility = Visibility.Visible;
         PauseResumeButton.IsEnabled = true;
         PauseResumeIcon.Glyph = "\uE769";
@@ -352,12 +431,14 @@ public sealed partial class MainWindow : Window
             else
             {
                 ActiveDownloadCard.Visibility = Visibility.Collapsed;
+                DownloaderHeroState.Visibility = Visibility.Visible;
             }
         }
         catch (Exception ex)
         {
             ShowNotice($"Error: {ex.Message}");
             ActiveDownloadCard.Visibility = Visibility.Collapsed;
+            DownloaderHeroState.Visibility = Visibility.Visible;
         }
         finally
         {
@@ -400,6 +481,7 @@ public sealed partial class MainWindow : Window
         else
         {
             ActiveDownloadCard.Visibility = Visibility.Collapsed;
+            DownloaderHeroState.Visibility = Visibility.Visible;
             DownloadButton.IsEnabled = true;
             CustomizerButton.IsEnabled = true;
             UrlTextBox.IsEnabled = true;
@@ -425,7 +507,7 @@ public sealed partial class MainWindow : Window
             .ToList();
 
         LibraryListView.ItemsSource = files;
-        EmptyLibraryTextBlock.Visibility = files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyLibraryState.Visibility = files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OpenLibraryFolderButton_Click(object sender, RoutedEventArgs e)
