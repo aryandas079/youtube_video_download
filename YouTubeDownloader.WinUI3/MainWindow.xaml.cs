@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage.Pickers;
 using Windows.UI;
 using WinRT.Interop;
@@ -26,6 +27,7 @@ public sealed partial class MainWindow : Window
     private DownloadMode _selectedMode = DownloadMode.Video;
     private List<string> _allSupportedSites = new();
     private string? _selectedOtherSite;
+    private readonly List<string> _sessionLog = new();
 
     public MainWindow()
     {
@@ -59,6 +61,13 @@ public sealed partial class MainWindow : Window
         UpdateNavHighlight(isLibrary: false);
         UpdateCustomizerUI();
         LoadSupportedSites();
+        _ = RunBackgroundAutoUpdateAsync();
+    }
+
+    private async Task RunBackgroundAutoUpdateAsync()
+    {
+        await Task.Delay(1500);
+        await _downloader.AutoUpdateIfDueAsync();
     }
 
     private void LoadSupportedSites()
@@ -350,6 +359,48 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        var versionText = new TextBlock
+        {
+            Text = "Checking yt-dlp version...",
+            FontSize = 12,
+            Foreground = new SolidColorBrush(Color.FromArgb(255, 100, 116, 139))
+        };
+
+        var updateBtn = new Button
+        {
+            Content = "Update yt-dlp Now",
+            Background = new SolidColorBrush(Color.FromArgb(255, 78, 107, 138)),
+            Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+            CornerRadius = new CornerRadius(8),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+
+        updateBtn.Click += async (_, _) =>
+        {
+            updateBtn.IsEnabled = false;
+            versionText.Text = "Downloading latest yt-dlp...";
+            try
+            {
+                await _downloader.DownloadLatestYtDlpAsync();
+                var ver = await _downloader.GetYtDlpVersionAsync();
+                versionText.Text = $"yt-dlp version: {ver} (up to date)";
+            }
+            catch (Exception ex)
+            {
+                versionText.Text = $"Update failed: {ex.Message}";
+            }
+            finally
+            {
+                updateBtn.IsEnabled = true;
+            }
+        };
+
+        _ = Task.Run(async () =>
+        {
+            var ver = await _downloader.GetYtDlpVersionAsync();
+            DispatcherQueue.TryEnqueue(() => versionText.Text = $"yt-dlp version: {ver}");
+        });
+
         var panel = new StackPanel
         {
             Spacing = 12,
@@ -363,7 +414,21 @@ public sealed partial class MainWindow : Window
                     Foreground = StormGreyBrush
                 },
                 pathBox,
-                browseBtn
+                browseBtn,
+                new Border
+                {
+                    Height = 1,
+                    Background = new SolidColorBrush(Color.FromArgb(255, 203, 213, 225)),
+                    Margin = new Thickness(0, 4, 0, 4)
+                },
+                new TextBlock
+                {
+                    Text = "Downloader Engine (yt-dlp)",
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Foreground = StormGreyBrush
+                },
+                versionText,
+                updateBtn
             }
         };
 
@@ -418,6 +483,8 @@ public sealed partial class MainWindow : Window
 
         _cts = new CancellationTokenSource();
         var options = GetCurrentDownloadOptions();
+        _sessionLog.Clear();
+        FullLogTextBox.Text = string.Empty;
 
         var progress = new Progress<DownloadProgressInfo>(info =>
         {
@@ -441,6 +508,10 @@ public sealed partial class MainWindow : Window
                 _downloadDirectory,
                 options,
                 progress,
+                line => DispatcherQueue.TryEnqueue(() =>
+                {
+                    _sessionLog.Add(line);
+                }),
                 _cts.Token);
         }
         catch (OperationCanceledException)
@@ -625,12 +696,57 @@ public sealed partial class MainWindow : Window
     private void ShowNotice(string message)
     {
         NoticeTextBlock.Text = message;
-        NoticeTextBlock.Visibility = Visibility.Visible;
+        FullLogTextBox.Text = _sessionLog.Count > 0
+            ? string.Join(Environment.NewLine, _sessionLog)
+            : message;
+        CopyLogButtonText.Text = "Copy Log";
+        ErrorUpdateEngineText.Text = "Update yt-dlp";
+        ErrorUpdateEngineButton.IsEnabled = true;
+        ErrorLogCard.Visibility = Visibility.Visible;
+        DownloaderHeroState.Visibility = Visibility.Collapsed;
     }
 
     private void HideNotice()
     {
-        NoticeTextBlock.Visibility = Visibility.Collapsed;
+        ErrorLogCard.Visibility = Visibility.Collapsed;
+    }
+
+    private void DismissErrorButton_Click(object sender, RoutedEventArgs e)
+    {
+        HideNotice();
+        if (ActiveDownloadCard.Visibility != Visibility.Visible)
+            DownloaderHeroState.Visibility = Visibility.Visible;
+    }
+
+    private async void CopyLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        var ver = await _downloader.GetYtDlpVersionAsync();
+        var logText = $"Media Downloader Log\nyt-dlp: {ver}\nOS: {Environment.OSVersion}\n\n{FullLogTextBox.Text}";
+        var dataPackage = new DataPackage();
+        dataPackage.SetText(logText);
+        Clipboard.SetContent(dataPackage);
+        CopyLogButtonText.Text = "Copied!";
+    }
+
+    private async void ErrorUpdateEngineButton_Click(object sender, RoutedEventArgs e)
+    {
+        ErrorUpdateEngineButton.IsEnabled = false;
+        ErrorUpdateEngineText.Text = "Updating...";
+        try
+        {
+            await _downloader.DownloadLatestYtDlpAsync();
+            var ver = await _downloader.GetYtDlpVersionAsync();
+            ErrorUpdateEngineText.Text = $"Updated ({ver})";
+        }
+        catch (Exception ex)
+        {
+            ErrorUpdateEngineText.Text = "Update Failed";
+            NoticeTextBlock.Text += $"{Environment.NewLine}Update error: {ex.Message}";
+        }
+        finally
+        {
+            ErrorUpdateEngineButton.IsEnabled = true;
+        }
     }
 
     private static string FormatFileSize(long bytes)

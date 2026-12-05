@@ -35,6 +35,8 @@ public sealed class FormatNotAvailableException : Exception
 
 public sealed class DownloaderService
 {
+    private const string YtDlpReleaseUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
+
     private static readonly Regex ProgressRegex = new(
         @"\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*([^\s]+)(?:\s+at\s+([^\s]+))?(?:\s+ETA\s+([^\s]+))?",
         RegexOptions.Compiled);
@@ -53,18 +55,20 @@ public sealed class DownloaderService
 
     private static readonly HttpClient HttpClient = new();
 
+    public static string WritableToolsDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "MediaDownloader",
+        "tools");
+
     public string? FindExecutable(string exeName, bool searchPath = true)
     {
         var baseDir = AppContext.BaseDirectory;
-        var localToolsDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "YouTubeDownloader",
-            "tools");
         var candidates = new List<string>
         {
+            // Prefer user-writable updated tools first (so auto/manual yt-dlp updates take effect even in MSIX)
+            Path.Combine(WritableToolsDir, exeName),
             Path.Combine(baseDir, exeName),
-            Path.Combine(baseDir, "tools", exeName),
-            Path.Combine(localToolsDir, exeName)
+            Path.Combine(baseDir, "tools", exeName)
         };
 
         var dir = new DirectoryInfo(baseDir);
@@ -105,23 +109,74 @@ public sealed class DownloaderService
         if (existing != null)
             return existing;
 
-        var toolsDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "YouTubeDownloader",
-            "tools");
-        Directory.CreateDirectory(toolsDir);
-        var targetPath = Path.Combine(toolsDir, "yt-dlp.exe");
+        progress?.Report(new DownloadProgressInfo("Downloading yt-dlp.exe (first-time setup)...", 0, "0 MB", "--", IsIndeterminate: true));
+        return await DownloadLatestYtDlpAsync(ct);
+    }
 
-        progress?.Report(new DownloadProgressInfo("Preparing downloader...", 0, "0 MB", "--", IsIndeterminate: true));
+    public async Task<string> DownloadLatestYtDlpAsync(CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(WritableToolsDir);
+        var targetPath = Path.Combine(WritableToolsDir, "yt-dlp.exe");
+        var tempPath = targetPath + ".tmp";
 
-        const string url = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
-        using var response = await HttpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await HttpClient.GetAsync(YtDlpReleaseUrl, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
 
-        await using var fs = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        await response.Content.CopyToAsync(fs, ct);
+        await using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            await response.Content.CopyToAsync(fs, ct);
+        }
 
+        File.Move(tempPath, targetPath, overwrite: true);
         return targetPath;
+    }
+
+    public async Task<string> GetYtDlpVersionAsync(CancellationToken ct = default)
+    {
+        var exe = FindExecutable("yt-dlp.exe", searchPath: false);
+        if (exe == null)
+            return "Not installed";
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = exe,
+            Arguments = "--version",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            CreateNoWindow = true
+        };
+
+        using var process = Process.Start(psi);
+        if (process == null) return "Unknown";
+        var output = (await process.StandardOutput.ReadToEndAsync(ct)).Trim();
+        await process.WaitForExitAsync(ct);
+        return string.IsNullOrWhiteSpace(output) ? "Unknown" : output;
+    }
+
+    public async Task<bool> AutoUpdateIfDueAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var stampFile = Path.Combine(WritableToolsDir, "last_update_check.txt");
+            if (File.Exists(stampFile))
+            {
+                var text = await File.ReadAllTextAsync(stampFile, ct);
+                if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var lastCheck) &&
+                    DateTime.UtcNow - lastCheck < TimeSpan.FromHours(24))
+                {
+                    return false;
+                }
+            }
+
+            Directory.CreateDirectory(WritableToolsDir);
+            await DownloadLatestYtDlpAsync(ct);
+            await File.WriteAllTextAsync(stampFile, DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture), ct);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public async Task DownloadAsync(
@@ -129,6 +184,7 @@ public sealed class DownloaderService
         string outputFolder,
         DownloadOptions options,
         IProgress<DownloadProgressInfo> progress,
+        Action<string>? onLogLine,
         CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(url))
@@ -140,6 +196,7 @@ public sealed class DownloaderService
         var ffmpegPath = FindExecutable("ffmpeg.exe");
 
         var args = BuildArguments(url.Trim(), outputFolder, options, ffmpegPath);
+        onLogLine?.Invoke($"> \"{ytDlpPath}\" {args}");
 
         var psi = new ProcessStartInfo
         {
@@ -173,6 +230,8 @@ public sealed class DownloaderService
 
         var stdoutTask = ReadStreamAsync(process.StandardOutput, line =>
         {
+            onLogLine?.Invoke(line);
+
             var destMatch = DestinationRegex.Match(line);
             if (destMatch.Success)
             {
@@ -214,7 +273,11 @@ public sealed class DownloaderService
         }, ct);
 
         var stderrErrors = new List<string>();
-        var stderrTask = ReadStreamAsync(process.StandardError, line => stderrErrors.Add(line), ct);
+        var stderrTask = ReadStreamAsync(process.StandardError, line =>
+        {
+            stderrErrors.Add(line);
+            onLogLine?.Invoke($"[stderr] {line}");
+        }, ct);
 
         await Task.WhenAll(stdoutTask, stderrTask, process.WaitForExitAsync(ct));
 
@@ -231,7 +294,13 @@ public sealed class DownloaderService
                 throw new FormatNotAvailableException("Selected setting is not available.");
             }
 
-            var errMsg = stderrErrors.LastOrDefault() ?? $"yt-dlp exited with code {process.ExitCode}.";
+            var errorLines = stderrErrors
+                .Where(l => l.Contains("ERROR:", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var errMsg = errorLines.Count > 0
+                ? string.Join(Environment.NewLine, errorLines)
+                : (stderrErrors.LastOrDefault() ?? $"yt-dlp exited with code {process.ExitCode}.");
+
             throw new InvalidOperationException(errMsg);
         }
 
@@ -280,7 +349,7 @@ public sealed class DownloaderService
                 {
                     "24" => "pcm_s24le",
                     "32" => "pcm_s32le",
-                    "12" => "pcm_s16le", // WAV standard lowest clean PCM; 12-bit quantized via s16le + bit_rate
+                    "12" => "pcm_s16le",
                     _ => "pcm_s16le"
                 };
                 ffArgs.Add($"-c:a {pcmCodec}");
