@@ -28,6 +28,11 @@ public sealed record DownloadProgressInfo(
     bool IsIndeterminate = false,
     bool IsCompleted = false);
 
+public sealed class FormatNotAvailableException : Exception
+{
+    public FormatNotAvailableException(string message) : base(message) { }
+}
+
 public sealed class DownloaderService
 {
     private static readonly Regex ProgressRegex = new(
@@ -218,6 +223,14 @@ public sealed class DownloaderService
 
         if (process.ExitCode != 0)
         {
+            var combinedErrors = string.Join("\n", stderrErrors);
+            if (combinedErrors.Contains("Requested format is not available", StringComparison.OrdinalIgnoreCase) ||
+                combinedErrors.Contains("format is not available", StringComparison.OrdinalIgnoreCase) ||
+                combinedErrors.Contains("No video formats found", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new FormatNotAvailableException("Selected setting is not available.");
+            }
+
             var errMsg = stderrErrors.LastOrDefault() ?? $"yt-dlp exited with code {process.ExitCode}.";
             throw new InvalidOperationException(errMsg);
         }

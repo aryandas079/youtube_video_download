@@ -117,8 +117,8 @@ public sealed partial class MainWindow : Window
             SitesDropdownChevron.Foreground = new SolidColorBrush(Color.FromArgb(255, 100, 116, 139));
 
             UrlTextBox.PlaceholderText = "Paste video, audio, or playlist link here...";
-            HeroTitleTextBlock.Text = "Download YouTube Videos";
-            HeroSubtitleTextBlock.Text = "Paste a YouTube video, audio, or playlist link above and click Download.";
+            HeroTitleTextBlock.Text = "Download Videos & Audio";
+            HeroSubtitleTextBlock.Text = "Paste a video, audio, or playlist link above and click Download.";
         }
         else
         {
@@ -234,6 +234,27 @@ public sealed partial class MainWindow : Window
             AudioBitDepth: audioBits,
             AudioSampleRateKhz: audioKhz,
             PlaylistAsAudio: playlistAudio);
+    }
+
+    private void ResetToDefaultOptions()
+    {
+        bool isPlaylist = _selectedMode == DownloadMode.Playlist;
+        bool playlistAsAudio = (PlaylistTypeComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "audio";
+        bool isAudio = _selectedMode == DownloadMode.Audio || (isPlaylist && playlistAsAudio);
+
+        if (isAudio)
+        {
+            if (AudioFormatComboBox != null) AudioFormatComboBox.SelectedIndex = 0; // .mp3
+            if (AudioBitDepthComboBox != null) AudioBitDepthComboBox.SelectedIndex = 0; // 24-bit
+            if (AudioSampleRateComboBox != null) AudioSampleRateComboBox.SelectedIndex = 2; // 48 kHz
+        }
+        else
+        {
+            if (VideoFormatComboBox != null) VideoFormatComboBox.SelectedIndex = 0; // .mp4
+            if (VideoQualityComboBox != null) VideoQualityComboBox.SelectedIndex = 0; // Best Available
+        }
+
+        UpdateCustomizerUI();
     }
 
     private async void InfoButton_Click(object sender, RoutedEventArgs e)
@@ -432,6 +453,38 @@ public sealed partial class MainWindow : Window
             {
                 ActiveDownloadCard.Visibility = Visibility.Collapsed;
                 DownloaderHeroState.Visibility = Visibility.Visible;
+            }
+        }
+        catch (FormatNotAvailableException)
+        {
+            ActiveDownloadCard.Visibility = Visibility.Collapsed;
+            DownloaderHeroState.Visibility = Visibility.Visible;
+            _isDownloading = false;
+            DownloadButton.IsEnabled = true;
+            CustomizerButton.IsEnabled = true;
+            UrlTextBox.IsEnabled = true;
+
+            var dialog = new ContentDialog
+            {
+                Title = "Setting Not Available",
+                Content = new TextBlock
+                {
+                    Text = "Selected setting is not available, keep it default?",
+                    Foreground = new SolidColorBrush(Color.FromArgb(255, 44, 62, 80)),
+                    TextWrapping = TextWrapping.Wrap
+                },
+                PrimaryButtonText = "Keep Default",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary,
+                Background = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 44, 62, 80)),
+                XamlRoot = Content.XamlRoot
+            };
+
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            {
+                ResetToDefaultOptions();
+                await StartDownloadAsync(url);
             }
         }
         catch (Exception ex)

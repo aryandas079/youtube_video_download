@@ -7,7 +7,7 @@
   IgnorableNamespaces="uap rescap mp">
 
   <Identity
-    Name="AryanDas.YouTubeDownloader"
+    Name="AryanDas.MediaDownloader"
     Publisher="CN=Aryan Das"
     Version="1.0.0.0"
     ProcessorArchitecture="x64" />
@@ -15,7 +15,7 @@
   <mp:PhoneIdentity PhoneProductId="9a6d8402-3d48-4dda-b4ed-64f414f2d895" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
   <Properties>
-    <DisplayName>YouTube Downloader</DisplayName>
+    <DisplayName>Media Downloader</DisplayName>
     <PublisherDisplayName>Aryan Das</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -33,8 +33,8 @@
       Executable="YouTubeDownloader.WinUI3.exe"
       EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="YouTube Downloader"
-        Description="Clean Windows video &amp; audio downloader powered by yt-dlp and FFmpeg."
+        DisplayName="Media Downloader"
+        Description="Clean Windows video and audio downloader for personal and authorized media."
         BackgroundColor="#F5F8FB"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

@@ -2,7 +2,7 @@
     x:Class="YouTubeDownloader.WinUI3.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="YouTube Downloader">
+    Title="Media Downloader">
 
     <Grid Background="#F5F8FB" RowDefinitions="Auto,Auto,*">
         <!-- Dedicated Window Title Bar -->
@@ -15,7 +15,7 @@
                 <Border Background="#4E6B8A" CornerRadius="5" Width="20" Height="20">
                     <FontIcon Glyph="&#xE768;" FontSize="9" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
-                <TextBlock Text="YouTube Downloader"
+                <TextBlock Text="Media Downloader"
                            FontSize="12"
                            FontWeight="SemiBold"
                            Foreground="#2C3E50"
@@ -469,13 +469,13 @@
                         </Grid>
 
                         <TextBlock x:Name="HeroTitleTextBlock"
-                                   Text="Download YouTube Videos"
+                                   Text="Download Videos &amp; Audio"
                                    FontSize="22"
                                    FontWeight="Bold"
                                    Foreground="#2C3E50"
                                    HorizontalAlignment="Center" />
                         <TextBlock x:Name="HeroSubtitleTextBlock"
-                                   Text="Paste a YouTube video, audio, or playlist link above and click Download."
+                                   Text="Paste a video, audio, or playlist link above and click Download."
                                    FontSize="14"
                                    Foreground="#64748B"
                                    HorizontalAlignment="Center" />
