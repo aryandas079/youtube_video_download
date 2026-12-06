@@ -9,7 +9,7 @@
   <Identity
     Name="AryanDas.MediaDownloader"
     Publisher="CN=Aryan Das"
-    Version="1.0.0.0"
+    Version="1.0.1.0"
     ProcessorArchitecture="x64" />
 
   <mp:PhoneIdentity PhoneProductId="9a6d8402-3d48-4dda-b4ed-64f414f2d895" PhonePublisherId="00000000-0000-0000-0000-000000000000" />

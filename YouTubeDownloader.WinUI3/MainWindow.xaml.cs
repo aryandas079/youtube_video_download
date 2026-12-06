@@ -366,18 +366,28 @@ public sealed partial class MainWindow : Window
             Foreground = new SolidColorBrush(Color.FromArgb(255, 100, 116, 139))
         };
 
-        var updateBtn = new Button
+        var updateYtDlpBtn = new Button
         {
             Content = "Update yt-dlp Now",
             Background = new SolidColorBrush(Color.FromArgb(255, 78, 107, 138)),
             Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
-            CornerRadius = new CornerRadius(8),
-            HorizontalAlignment = HorizontalAlignment.Left
+            CornerRadius = new CornerRadius(8)
         };
 
-        updateBtn.Click += async (_, _) =>
+        var updateFfmpegBtn = new Button
         {
-            updateBtn.IsEnabled = false;
+            Content = "Update FFmpeg Now",
+            Background = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
+            Foreground = new SolidColorBrush(Color.FromArgb(255, 44, 62, 80)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(255, 203, 213, 225)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8)
+        };
+
+        updateYtDlpBtn.Click += async (_, _) =>
+        {
+            updateYtDlpBtn.IsEnabled = false;
+            updateFfmpegBtn.IsEnabled = false;
             versionText.Text = "Downloading latest yt-dlp...";
             try
             {
@@ -387,19 +397,50 @@ public sealed partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                versionText.Text = $"Update failed: {ex.Message}";
+                versionText.Text = $"yt-dlp update failed: {ex.Message}";
             }
             finally
             {
-                updateBtn.IsEnabled = true;
+                updateYtDlpBtn.IsEnabled = true;
+                updateFfmpegBtn.IsEnabled = true;
+            }
+        };
+
+        updateFfmpegBtn.Click += async (_, _) =>
+        {
+            updateYtDlpBtn.IsEnabled = false;
+            updateFfmpegBtn.IsEnabled = false;
+            versionText.Text = "Downloading latest FFmpeg...";
+            try
+            {
+                await _downloader.DownloadLatestFfmpegAsync();
+                var ver = await _downloader.GetYtDlpVersionAsync();
+                versionText.Text = $"yt-dlp: {ver} • FFmpeg: updated";
+            }
+            catch (Exception ex)
+            {
+                versionText.Text = $"FFmpeg update failed: {ex.Message}";
+            }
+            finally
+            {
+                updateYtDlpBtn.IsEnabled = true;
+                updateFfmpegBtn.IsEnabled = true;
             }
         };
 
         _ = Task.Run(async () =>
         {
             var ver = await _downloader.GetYtDlpVersionAsync();
-            DispatcherQueue.TryEnqueue(() => versionText.Text = $"yt-dlp version: {ver}");
+            var hasFfmpeg = _downloader.FindExecutable("ffmpeg.exe") != null;
+            DispatcherQueue.TryEnqueue(() => versionText.Text = $"yt-dlp: {ver} • FFmpeg: {(hasFfmpeg ? "ready" : "auto-install")}");
         });
+
+        var engineButtonsRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children = { updateYtDlpBtn, updateFfmpegBtn }
+        };
 
         var panel = new StackPanel
         {
@@ -423,12 +464,12 @@ public sealed partial class MainWindow : Window
                 },
                 new TextBlock
                 {
-                    Text = "Downloader Engine (yt-dlp)",
+                    Text = "Downloader Engines (yt-dlp & FFmpeg)",
                     FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                     Foreground = StormGreyBrush
                 },
                 versionText,
-                updateBtn
+                engineButtonsRow
             }
         };
 
@@ -700,7 +741,7 @@ public sealed partial class MainWindow : Window
             ? string.Join(Environment.NewLine, _sessionLog)
             : message;
         CopyLogButtonText.Text = "Copy Log";
-        ErrorUpdateEngineText.Text = "Update yt-dlp";
+        ErrorUpdateEngineText.Text = "Update Engines";
         ErrorUpdateEngineButton.IsEnabled = true;
         ErrorLogCard.Visibility = Visibility.Visible;
         DownloaderHeroState.Visibility = Visibility.Collapsed;
@@ -735,6 +776,7 @@ public sealed partial class MainWindow : Window
         try
         {
             await _downloader.DownloadLatestYtDlpAsync();
+            await _downloader.EnsureFfmpegAsync(null, CancellationToken.None);
             var ver = await _downloader.GetYtDlpVersionAsync();
             ErrorUpdateEngineText.Text = $"Updated ({ver})";
         }

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using System.Text.RegularExpressions;
 
 namespace YouTubeDownloader.WinUI3.Services;
@@ -36,6 +37,7 @@ public sealed class FormatNotAvailableException : Exception
 public sealed class DownloaderService
 {
     private const string YtDlpReleaseUrl = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
+    private const string FfmpegZipUrl = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip";
 
     private static readonly Regex ProgressRegex = new(
         @"\[download\]\s+(\d+(?:\.\d+)?)%\s+of\s+~?\s*([^\s]+)(?:\s+at\s+([^\s]+))?(?:\s+ETA\s+([^\s]+))?",
@@ -111,6 +113,74 @@ public sealed class DownloaderService
 
         progress?.Report(new DownloadProgressInfo("Downloading yt-dlp.exe (first-time setup)...", 0, "0 MB", "--", IsIndeterminate: true));
         return await DownloadLatestYtDlpAsync(ct);
+    }
+
+    public async Task<string> EnsureFfmpegAsync(IProgress<DownloadProgressInfo>? progress, CancellationToken ct)
+    {
+        var writableFfmpeg = Path.Combine(WritableToolsDir, "ffmpeg.exe");
+        var writableFfprobe = Path.Combine(WritableToolsDir, "ffprobe.exe");
+
+        if (File.Exists(writableFfmpeg) && File.Exists(writableFfprobe))
+            return writableFfmpeg;
+
+        // If bundled inside the app (e.g. WindowsApps MSIX folder) or on disk, copy into WritableToolsDir
+        // so child processes like yt-dlp.exe always have full ACL access without WindowsApps restrictions.
+        var foundFfmpeg = FindExecutable("ffmpeg.exe");
+        var foundFfprobe = FindExecutable("ffprobe.exe");
+        if (foundFfmpeg != null && foundFfprobe != null)
+        {
+            Directory.CreateDirectory(WritableToolsDir);
+            if (!File.Exists(writableFfmpeg))
+            {
+                progress?.Report(new DownloadProgressInfo("Preparing FFmpeg...", 0, "Copying...", "--", IsIndeterminate: true));
+                File.Copy(foundFfmpeg, writableFfmpeg, overwrite: true);
+            }
+            if (!File.Exists(writableFfprobe))
+            {
+                File.Copy(foundFfprobe, writableFfprobe, overwrite: true);
+            }
+            return writableFfmpeg;
+        }
+
+        return await DownloadLatestFfmpegAsync(progress, ct);
+    }
+
+    public async Task<string> DownloadLatestFfmpegAsync(IProgress<DownloadProgressInfo>? progress = null, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(WritableToolsDir);
+        var targetFfmpeg = Path.Combine(WritableToolsDir, "ffmpeg.exe");
+        var zipPath = Path.Combine(WritableToolsDir, "ffmpeg.zip");
+
+        progress?.Report(new DownloadProgressInfo("Downloading FFmpeg...", 0, "Fetching...", "--", IsIndeterminate: true));
+
+        using (var response = await HttpClient.GetAsync(FfmpegZipUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+        {
+            response.EnsureSuccessStatusCode();
+            await using var fs = new FileStream(zipPath, FileMode.Create, FileAccess.Write, FileShare.None);
+            await response.Content.CopyToAsync(fs, ct);
+        }
+
+        progress?.Report(new DownloadProgressInfo("Extracting FFmpeg...", 0, "Extracting...", "--", IsIndeterminate: true));
+
+        using (var archive = ZipFile.OpenRead(zipPath))
+        {
+            foreach (var entry in archive.Entries)
+            {
+                if (entry.Name.Equals("ffmpeg.exe", StringComparison.OrdinalIgnoreCase) ||
+                    entry.Name.Equals("ffprobe.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    var dest = Path.Combine(WritableToolsDir, entry.Name);
+                    entry.ExtractToFile(dest, overwrite: true);
+                }
+            }
+        }
+
+        try { File.Delete(zipPath); } catch { /* ignore */ }
+
+        if (!File.Exists(targetFfmpeg))
+            throw new FileNotFoundException("Failed to extract ffmpeg.exe.");
+
+        return targetFfmpeg;
     }
 
     public async Task<string> DownloadLatestYtDlpAsync(CancellationToken ct = default)
@@ -193,7 +263,7 @@ public sealed class DownloaderService
         Directory.CreateDirectory(outputFolder);
 
         var ytDlpPath = await EnsureYtDlpAsync(progress, ct);
-        var ffmpegPath = FindExecutable("ffmpeg.exe");
+        var ffmpegPath = await EnsureFfmpegAsync(progress, ct);
 
         var args = BuildArguments(url.Trim(), outputFolder, options, ffmpegPath);
         onLogLine?.Invoke($"> \"{ytDlpPath}\" {args}");
