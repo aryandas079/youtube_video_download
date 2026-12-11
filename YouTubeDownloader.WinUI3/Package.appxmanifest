@@ -7,16 +7,16 @@
   IgnorableNamespaces="uap rescap mp">
 
   <Identity
-    Name="AryanDas.MediaDownloader"
+    Name="AryanDas.HazeMediaDownload"
     Publisher="CN=Aryan Das"
-    Version="1.0.1.0"
+    Version="1.0.2.0"
     ProcessorArchitecture="x64" />
 
   <mp:PhoneIdentity PhoneProductId="9a6d8402-3d48-4dda-b4ed-64f414f2d895" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
   <Properties>
-    <DisplayName>Media Downloader</DisplayName>
-    <PublisherDisplayName>Aryan Das</PublisherDisplayName>
+    <DisplayName>Haze Media Download</DisplayName>
+    <PublisherDisplayName>aryandas</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
@@ -30,10 +30,10 @@
 
   <Applications>
     <Application Id="App"
-      Executable="YouTubeDownloader.WinUI3.exe"
+      Executable="HazeMediaDownload.exe"
       EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Media Downloader"
+        DisplayName="Haze Media Download"
         Description="Clean Windows video and audio downloader for personal and authorized media."
         BackgroundColor="#F5F8FB"
         Square150x150Logo="Assets\Square150x150Logo.png"

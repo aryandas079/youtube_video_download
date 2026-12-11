@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -14,6 +15,34 @@ public sealed record LibraryItem(string Name, string FullPath, string SizeText);
 
 public sealed partial class MainWindow : Window
 {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr LoadImage(IntPtr instance, string name, uint type, int width, int height, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr parameter, IntPtr value);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr icon);
+
+    private IntPtr _smallIcon;
+    private IntPtr _largeIcon;
+
+    private void SetWindowIcon(string iconPath)
+    {
+        if (!File.Exists(iconPath)) return;
+        AppWindow.SetIcon(iconPath);
+        var window = WindowNative.GetWindowHandle(this);
+        _smallIcon = LoadImage(IntPtr.Zero, iconPath, 1, 16, 16, 0x10);
+        _largeIcon = LoadImage(IntPtr.Zero, iconPath, 1, 48, 48, 0x10);
+        if (_smallIcon != IntPtr.Zero) SendMessage(window, 0x0080, IntPtr.Zero, _smallIcon);
+        if (_largeIcon != IntPtr.Zero) SendMessage(window, 0x0080, new IntPtr(1), _largeIcon);
+        Closed += (_, _) =>
+        {
+            if (_smallIcon != IntPtr.Zero) DestroyIcon(_smallIcon);
+            if (_largeIcon != IntPtr.Zero) DestroyIcon(_largeIcon);
+        };
+    }
+
     private static readonly SolidColorBrush StormGreyBrush = new(Color.FromArgb(255, 112, 128, 144));
     private static readonly SolidColorBrush WhiteSmokeBrush = new(Color.FromArgb(255, 245, 245, 245));
 
@@ -39,8 +68,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(860, 580));
 
         var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
-        if (File.Exists(icoPath))
-            AppWindow.SetIcon(icoPath);
+        SetWindowIcon(icoPath);
 
         var stormGrey = Color.FromArgb(255, 112, 128, 144);
         var whiteSmoke = Color.FromArgb(255, 245, 245, 245);
@@ -762,7 +790,7 @@ public sealed partial class MainWindow : Window
     private async void CopyLogButton_Click(object sender, RoutedEventArgs e)
     {
         var ver = await _downloader.GetYtDlpVersionAsync();
-        var logText = $"Media Downloader Log\nyt-dlp: {ver}\nOS: {Environment.OSVersion}\n\n{FullLogTextBox.Text}";
+        var logText = $"Haze Media Download Log\nyt-dlp: {ver}\nOS: {Environment.OSVersion}\n\n{FullLogTextBox.Text}";
         var dataPackage = new DataPackage();
         dataPackage.SetText(logText);
         Clipboard.SetContent(dataPackage);
