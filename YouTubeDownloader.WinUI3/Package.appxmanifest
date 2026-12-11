@@ -7,8 +7,8 @@
   IgnorableNamespaces="uap rescap mp">
 
   <Identity
-    Name="AryanDas.HazeMediaDownload"
-    Publisher="CN=Aryan Das"
+    Name="aryandas.HazeMediaDownload"
+    Publisher="CN=9FA4E46E-AD2E-4E91-9066-830E5AA934BC"
     Version="1.0.2.0"
     ProcessorArchitecture="x64" />
 
