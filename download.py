@@ -32,20 +32,72 @@ FFMPEG_DIR = get_ffmpeg_dir()
 if FFMPEG_DIR and FFMPEG_DIR not in os.environ.get("PATH", ""):
     os.environ["PATH"] = FFMPEG_DIR + os.pathsep + os.environ.get("PATH", "")
 
-# Ensure yt-dlp is available
-try:
-    import yt_dlp
-except ImportError:
-    print("[*] yt-dlp is not installed. Installing it now...")
+# Ensure yt-dlp (Python module OR standalone yt-dlp.exe) is available
+yt_dlp = None
+YT_DLP_EXE: str | None = None
+
+
+def find_standalone_ytdlp() -> str | None:
+    local_app = os.environ.get("LOCALAPPDATA", "")
+    candidates = [
+        os.path.join(SCRIPT_DIR, "yt-dlp.exe"),
+        os.path.join(SCRIPT_DIR, "tools", "yt-dlp.exe"),
+        os.path.join(SCRIPT_DIR, "Release", "exe", "tools", "yt-dlp.exe"),
+    ]
+    if local_app:
+        candidates.append(os.path.join(local_app, "MediaDownloader", "tools", "yt-dlp.exe"))
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def download_standalone_ytdlp() -> str | None:
+    local_app = os.environ.get("LOCALAPPDATA") or SCRIPT_DIR
+    tools_dir = os.path.join(local_app, "MediaDownloader", "tools") if os.environ.get("LOCALAPPDATA") else os.path.join(SCRIPT_DIR, "tools")
+    os.makedirs(tools_dir, exist_ok=True)
+    target = os.path.join(tools_dir, "yt-dlp.exe")
+    url = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
     try:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "--upgrade", "yt-dlp"])
-        import yt_dlp
-        print("[+] yt-dlp installed successfully!\n")
-    except Exception as e:
-        print(f"[-] Failed to install yt-dlp: {e}")
-        print("Please run: pip install yt-dlp")
-        input("\nPress Enter to exit...")
-        sys.exit(1)
+        subprocess.check_call(
+            ["powershell", "-NoProfile", "-Command", f"Invoke-WebRequest -Uri '{url}' -OutFile '{target}'"],
+        )
+        if os.path.isfile(target):
+            return target
+    except Exception:
+        pass
+    return None
+
+
+try:
+    import yt_dlp  # type: ignore
+except ImportError as first_err:
+    ssl_ok = True
+    try:
+        import ssl  # noqa: F401
+    except Exception:
+        ssl_ok = False
+
+    if ssl_ok:
+        print("[*] yt-dlp is not installed. Installing it now...")
+        try:
+            subprocess.check_call([sys.executable, "-m", "pip", "install", "--upgrade", "yt-dlp"])
+            import yt_dlp  # type: ignore
+            print("[+] yt-dlp installed successfully!\n")
+        except Exception as e:
+            print(f"[!] pip install failed ({e}); checking standalone yt-dlp.exe...")
+
+    if yt_dlp is None:
+        YT_DLP_EXE = find_standalone_ytdlp()
+        if YT_DLP_EXE is None:
+            print("[*] Python SSL/yt-dlp unavailable. Downloading standalone yt-dlp.exe...")
+            YT_DLP_EXE = download_standalone_ytdlp()
+        if YT_DLP_EXE is None:
+            print(f"[-] Failed to load yt-dlp: {first_err}")
+            print("Please install yt-dlp or place yt-dlp.exe in this folder.")
+            input("\nPress Enter to exit...")
+            sys.exit(1)
+        print(f"[+] Using standalone yt-dlp: {YT_DLP_EXE}\n")
 
 YOUTUBE_URL_RE = re.compile(
     r"^(https?://)?(www\.)?(youtube\.com|youtu\.be|music\.youtube\.com)/",
@@ -118,8 +170,32 @@ def download_media(url: str, media_type: str, is_playlist: bool) -> None:
     print(f"\n[+] Starting {label} download...")
     print(f"[+] Saving to: {DOWNLOADS_DIR}\n")
 
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        ydl.download([url])
+    if yt_dlp is not None:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            ydl.download([url])
+        return
+
+    assert YT_DLP_EXE is not None
+    cmd = [
+        YT_DLP_EXE,
+        "--windows-filenames",
+        "--retries", "10",
+        "--fragment-retries", "10",
+        "--yes-playlist" if is_playlist else "--no-playlist",
+        "-o", os.path.join(DOWNLOADS_DIR, "%(title)s.%(ext)s"),
+    ]
+    if is_playlist:
+        cmd.append("--ignore-errors")
+    if FFMPEG_DIR:
+        cmd.extend(["--ffmpeg-location", FFMPEG_DIR])
+
+    if media_type == "mp3":
+        cmd.extend(["-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "320K", "--embed-metadata"])
+    else:
+        cmd.extend(["-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best", "--merge-output-format", "mp4", "--embed-metadata"])
+
+    cmd.append(url)
+    subprocess.check_call(cmd)
 
 
 def prompt_menu() -> str:
