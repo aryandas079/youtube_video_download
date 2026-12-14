@@ -1,11 +1,12 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage.Pickers;
 using Windows.UI;
+using Windows.UI.ViewManagement;
 using WinRT.Interop;
 using YouTubeDownloader.WinUI3.Services;
 
@@ -13,50 +14,42 @@ namespace YouTubeDownloader.WinUI3;
 
 public sealed record LibraryItem(string Name, string FullPath, string SizeText);
 
+public enum AppTab
+{
+    Downloader,
+    Library,
+    About,
+    Settings
+}
+
+public enum AppThemeMode
+{
+    Light,
+    Dark,
+    Tinted
+}
+
 public sealed partial class MainWindow : Window
 {
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr LoadImage(IntPtr instance, string name, uint type, int width, int height, uint flags);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr parameter, IntPtr value);
-
-    [DllImport("user32.dll")]
-    private static extern bool DestroyIcon(IntPtr icon);
-
-    private IntPtr _smallIcon;
-    private IntPtr _largeIcon;
-
-    private void SetWindowIcon(string iconPath)
-    {
-        if (!File.Exists(iconPath)) return;
-        AppWindow.SetIcon(iconPath);
-        var window = WindowNative.GetWindowHandle(this);
-        _smallIcon = LoadImage(IntPtr.Zero, iconPath, 1, 16, 16, 0x10);
-        _largeIcon = LoadImage(IntPtr.Zero, iconPath, 1, 48, 48, 0x10);
-        if (_smallIcon != IntPtr.Zero) SendMessage(window, 0x0080, IntPtr.Zero, _smallIcon);
-        if (_largeIcon != IntPtr.Zero) SendMessage(window, 0x0080, new IntPtr(1), _largeIcon);
-        Closed += (_, _) =>
-        {
-            if (_smallIcon != IntPtr.Zero) DestroyIcon(_smallIcon);
-            if (_largeIcon != IntPtr.Zero) DestroyIcon(_largeIcon);
-        };
-    }
-
-    private static readonly SolidColorBrush StormGreyBrush = new(Color.FromArgb(255, 112, 128, 144));
-    private static readonly SolidColorBrush WhiteSmokeBrush = new(Color.FromArgb(255, 245, 245, 245));
-
     private readonly DownloaderService _downloader = new();
+    private readonly UISettings _uiSettings = new();
     private CancellationTokenSource? _cts;
     private string _downloadDirectory;
     private string? _activeUrl;
     private bool _isDownloading;
     private bool _isPaused;
-    private bool _isInitialized;
+    private readonly bool _isInitialized;
     private DownloadMode _selectedMode = DownloadMode.Video;
     private List<string> _allSupportedSites = new();
     private string? _selectedOtherSite;
     private readonly List<string> _sessionLog = new();
+    private AppTab _currentTab = AppTab.Downloader;
+    private AppThemeMode _themeMode = AppThemeMode.Light;
+
+    private static string SettingsFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "HazeMediaDownload",
+        "settings.txt");
 
     public MainWindow()
     {
@@ -65,31 +58,191 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(860, 580));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 620));
 
         var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
-        SetWindowIcon(icoPath);
-
-        var stormGrey = Color.FromArgb(255, 112, 128, 144);
-        var whiteSmoke = Color.FromArgb(255, 245, 245, 245);
-        var titleBar = AppWindow.TitleBar;
-        titleBar.ButtonBackgroundColor = whiteSmoke;
-        titleBar.ButtonForegroundColor = stormGrey;
-        titleBar.ButtonInactiveBackgroundColor = whiteSmoke;
-        titleBar.ButtonInactiveForegroundColor = stormGrey;
-        titleBar.ButtonHoverBackgroundColor = stormGrey;
-        titleBar.ButtonHoverForegroundColor = whiteSmoke;
+        if (File.Exists(icoPath))
+            AppWindow.SetIcon(icoPath);
 
         _downloadDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             "Downloads",
-            "YouTubeDownloader");
+            "HazeMediaDownload");
+
+        LoadUserSettings();
         Directory.CreateDirectory(_downloadDirectory);
 
-        UpdateNavHighlight(isLibrary: false);
+        _uiSettings.ColorValuesChanged += (_, _) =>
+        {
+            DispatcherQueue.TryEnqueue(() => ApplyTheme(_themeMode));
+        };
+
+        ApplyTheme(_themeMode);
+        SwitchTab(AppTab.Downloader);
         UpdateCustomizerUI();
         LoadSupportedSites();
         _ = RunBackgroundAutoUpdateAsync();
+    }
+
+    private Color GetSystemAccentColor()
+    {
+        try
+        {
+            return _uiSettings.GetColorValue(UIColorType.Accent);
+        }
+        catch
+        {
+            return Color.FromArgb(255, 0, 120, 212);
+        }
+    }
+
+    private Color GetSystemAccentLightColor()
+    {
+        try
+        {
+            return _uiSettings.GetColorValue(UIColorType.AccentLight2);
+        }
+        catch
+        {
+            return Color.FromArgb(255, 96, 165, 250);
+        }
+    }
+
+    private static Color BlendColor(Color baseColor, Color tintColor, double ratio)
+    {
+        byte r = (byte)Math.Clamp(baseColor.R + (tintColor.R - baseColor.R) * ratio, 0, 255);
+        byte g = (byte)Math.Clamp(baseColor.G + (tintColor.G - baseColor.G) * ratio, 0, 255);
+        byte b = (byte)Math.Clamp(baseColor.B + (tintColor.B - baseColor.B) * ratio, 0, 255);
+        return Color.FromArgb(255, r, g, b);
+    }
+
+    private void ApplyTheme(AppThemeMode mode)
+    {
+        _themeMode = mode;
+        var accent = GetSystemAccentColor();
+
+        bool useDarkBase = mode == AppThemeMode.Dark;
+        if (mode == AppThemeMode.Tinted)
+        {
+            // Match OS dark/light preference if available, tinted with system accent
+            var bg = _uiSettings.GetColorValue(UIColorType.Background);
+            useDarkBase = (bg.R + bg.G + bg.B) < 384;
+        }
+
+        RootGrid.RequestedTheme = useDarkBase ? ElementTheme.Dark : ElementTheme.Light;
+
+        Color pageBg;
+        Color navBg;
+        Color titleFg;
+        if (mode == AppThemeMode.Tinted)
+        {
+            var basePage = useDarkBase ? Color.FromArgb(255, 18, 22, 28) : Color.FromArgb(255, 244, 247, 251);
+            var baseNav = useDarkBase ? Color.FromArgb(255, 24, 30, 38) : Color.FromArgb(255, 250, 252, 255);
+            pageBg = BlendColor(basePage, accent, useDarkBase ? 0.16 : 0.12);
+            navBg = BlendColor(baseNav, accent, useDarkBase ? 0.12 : 0.08);
+            titleFg = useDarkBase ? Colors.White : Color.FromArgb(255, 30, 41, 59);
+        }
+        else if (useDarkBase)
+        {
+            pageBg = Color.FromArgb(255, 18, 22, 28);
+            navBg = Color.FromArgb(255, 25, 30, 38);
+            titleFg = Colors.White;
+        }
+        else
+        {
+            pageBg = Color.FromArgb(255, 245, 248, 251);
+            navBg = Colors.White;
+            titleFg = Color.FromArgb(255, 44, 62, 80);
+        }
+
+        RootGrid.Background = new SolidColorBrush(pageBg);
+        TopNavBar.Background = new SolidColorBrush(navBg);
+        AppTitleBar.Background = new SolidColorBrush(navBg);
+
+        var titleBar = AppWindow.TitleBar;
+        titleBar.ButtonBackgroundColor = navBg;
+        titleBar.ButtonForegroundColor = titleFg;
+        titleBar.ButtonInactiveBackgroundColor = navBg;
+        titleBar.ButtonInactiveForegroundColor = titleFg;
+        titleBar.ButtonHoverBackgroundColor = accent;
+        titleBar.ButtonHoverForegroundColor = Colors.White;
+
+        UpdateNavHighlight();
+        UpdateThemeSelectorUI();
+        UpdateCustomizerUI();
+        ApplySelectedSiteUI();
+    }
+
+    private void UpdateThemeSelectorUI()
+    {
+        if (ThemeLightButton == null || ThemeDarkButton == null || ThemeTintedButton == null)
+            return;
+
+        StylePillButton(ThemeLightButton, _themeMode == AppThemeMode.Light);
+        StylePillButton(ThemeDarkButton, _themeMode == AppThemeMode.Dark);
+        StylePillButton(ThemeTintedButton, _themeMode == AppThemeMode.Tinted);
+    }
+
+    private void StylePillButton(Button btn, bool active)
+    {
+        var accent = GetSystemAccentColor();
+        if (active)
+        {
+            btn.Background = new SolidColorBrush(accent);
+            btn.Foreground = new SolidColorBrush(Colors.White);
+        }
+        else
+        {
+            btn.Background = new SolidColorBrush(Colors.Transparent);
+            btn.ClearValue(Control.ForegroundProperty);
+        }
+    }
+
+    private void ThemeOption_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string modeStr && Enum.TryParse<AppThemeMode>(modeStr, out var mode))
+        {
+            ApplyTheme(mode);
+            SaveUserSettings();
+        }
+    }
+
+    private void LoadUserSettings()
+    {
+        try
+        {
+            if (!File.Exists(SettingsFilePath))
+                return;
+
+            foreach (var line in File.ReadAllLines(SettingsFilePath))
+            {
+                var idx = line.IndexOf('=');
+                if (idx <= 0) continue;
+                var key = line[..idx].Trim();
+                var val = line[(idx + 1)..].Trim();
+
+                if (key == "DownloadDirectory" && !string.IsNullOrWhiteSpace(val))
+                    _downloadDirectory = val;
+                else if (key == "ThemeMode" && Enum.TryParse<AppThemeMode>(val, out var mode))
+                    _themeMode = mode;
+            }
+        }
+        catch { /* ignore */ }
+    }
+
+    private void SaveUserSettings()
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(SettingsFilePath)!;
+            Directory.CreateDirectory(dir);
+            File.WriteAllLines(SettingsFilePath, new[]
+            {
+                $"DownloadDirectory={_downloadDirectory}",
+                $"ThemeMode={_themeMode}"
+            });
+        }
+        catch { /* ignore */ }
     }
 
     private async Task RunBackgroundAutoUpdateAsync()
@@ -136,22 +289,23 @@ public sealed partial class MainWindow : Window
         _selectedOtherSite = siteName;
         SitesFlyout.Hide();
 
-        // Switch to Downloader view for this selected site
-        DownloaderView.Visibility = Visibility.Visible;
-        LibraryView.Visibility = Visibility.Collapsed;
-        UpdateNavHighlight(isLibrary: false);
+        SwitchTab(AppTab.Downloader);
         ApplySelectedSiteUI();
     }
 
     private void ApplySelectedSiteUI()
     {
+        if (!_isInitialized)
+            return;
+
+        var accent = GetSystemAccentColor();
         if (string.IsNullOrEmpty(_selectedOtherSite))
         {
             SitesDropdownText.Text = "Other Sites";
-            SitesDropdownButton.Background = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
-            SitesDropdownText.Foreground = new SolidColorBrush(Color.FromArgb(255, 44, 62, 80));
-            SitesDropdownIcon.Foreground = new SolidColorBrush(Color.FromArgb(255, 78, 107, 138));
-            SitesDropdownChevron.Foreground = new SolidColorBrush(Color.FromArgb(255, 100, 116, 139));
+            SitesDropdownButton.ClearValue(Control.BackgroundProperty);
+            SitesDropdownText.ClearValue(TextBlock.ForegroundProperty);
+            SitesDropdownIcon.Foreground = new SolidColorBrush(accent);
+            SitesDropdownChevron.ClearValue(FontIcon.ForegroundProperty);
 
             UrlTextBox.PlaceholderText = "Paste video, audio, or playlist link here...";
             HeroTitleTextBlock.Text = "Download Videos & Audio";
@@ -160,10 +314,10 @@ public sealed partial class MainWindow : Window
         else
         {
             SitesDropdownText.Text = _selectedOtherSite;
-            SitesDropdownButton.Background = new SolidColorBrush(Color.FromArgb(255, 78, 107, 138));
-            SitesDropdownText.Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
-            SitesDropdownIcon.Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
-            SitesDropdownChevron.Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+            SitesDropdownButton.Background = new SolidColorBrush(accent);
+            SitesDropdownText.Foreground = new SolidColorBrush(Colors.White);
+            SitesDropdownIcon.Foreground = new SolidColorBrush(Colors.White);
+            SitesDropdownChevron.Foreground = new SolidColorBrush(Colors.White);
 
             UrlTextBox.PlaceholderText = $"Paste {_selectedOtherSite} link here...";
             HeroTitleTextBlock.Text = $"Download from {_selectedOtherSite}";
@@ -171,32 +325,222 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void SwitchTab(AppTab tab)
+    {
+        _currentTab = tab;
+
+        DownloaderView.Visibility = tab == AppTab.Downloader ? Visibility.Visible : Visibility.Collapsed;
+        LibraryView.Visibility = tab == AppTab.Library ? Visibility.Visible : Visibility.Collapsed;
+        AboutView.Visibility = tab == AppTab.About ? Visibility.Visible : Visibility.Collapsed;
+        SettingsView.Visibility = tab == AppTab.Settings ? Visibility.Visible : Visibility.Collapsed;
+
+        UpdateNavHighlight();
+
+        if (tab == AppTab.Library)
+            RefreshLibrary();
+        else if (tab == AppTab.Settings)
+            RefreshSettingsView();
+    }
+
     private void DownloaderNavButton_Click(object sender, RoutedEventArgs e)
     {
         _selectedOtherSite = null;
         ApplySelectedSiteUI();
-        DownloaderView.Visibility = Visibility.Visible;
-        LibraryView.Visibility = Visibility.Collapsed;
-        UpdateNavHighlight(isLibrary: false);
+        SwitchTab(AppTab.Downloader);
     }
 
     private void LibraryNavButton_Click(object sender, RoutedEventArgs e)
     {
-        DownloaderView.Visibility = Visibility.Collapsed;
-        LibraryView.Visibility = Visibility.Visible;
-        UpdateNavHighlight(isLibrary: true);
-        RefreshLibrary();
+        SwitchTab(AppTab.Library);
     }
 
-    private void UpdateNavHighlight(bool isLibrary)
+    private void InfoButton_Click(object sender, RoutedEventArgs e)
     {
-        DownloaderNavButton.Background = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 248, 250, 252)) : new SolidColorBrush(Color.FromArgb(255, 78, 107, 138));
-        DownloaderNavText.Foreground = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 44, 62, 80)) : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
-        DownloaderNavIcon.Foreground = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 78, 107, 138)) : new SolidColorBrush(Color.FromArgb(255, 255, 255, 255));
+        SwitchTab(AppTab.About);
+    }
 
-        LibraryNavButton.Background = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 78, 107, 138)) : new SolidColorBrush(Color.FromArgb(255, 248, 250, 252));
-        LibraryNavText.Foreground = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)) : new SolidColorBrush(Color.FromArgb(255, 44, 62, 80));
-        LibraryNavIcon.Foreground = isLibrary ? new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)) : new SolidColorBrush(Color.FromArgb(255, 78, 107, 138));
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        SwitchTab(AppTab.Settings);
+    }
+
+    private void UpdateNavHighlight()
+    {
+        if (!_isInitialized)
+            return;
+
+        var accent = GetSystemAccentColor();
+        var accentBrush = new SolidColorBrush(accent);
+        var whiteBrush = new SolidColorBrush(Colors.White);
+        var transparentBrush = new SolidColorBrush(Colors.Transparent);
+
+        bool dlActive = _currentTab == AppTab.Downloader;
+        DownloaderNavButton.Background = dlActive ? accentBrush : transparentBrush;
+        if (dlActive)
+        {
+            DownloaderNavText.Foreground = whiteBrush;
+            DownloaderNavIcon.Foreground = whiteBrush;
+        }
+        else
+        {
+            DownloaderNavText.ClearValue(TextBlock.ForegroundProperty);
+            DownloaderNavIcon.Foreground = accentBrush;
+        }
+
+        bool libActive = _currentTab == AppTab.Library;
+        LibraryNavButton.Background = libActive ? accentBrush : transparentBrush;
+        if (libActive)
+        {
+            LibraryNavText.Foreground = whiteBrush;
+            LibraryNavIcon.Foreground = whiteBrush;
+        }
+        else
+        {
+            LibraryNavText.ClearValue(TextBlock.ForegroundProperty);
+            LibraryNavIcon.Foreground = accentBrush;
+        }
+
+        bool aboutActive = _currentTab == AppTab.About;
+        if (aboutActive)
+        {
+            InfoButton.Background = accentBrush;
+            InfoButtonIcon.Foreground = whiteBrush;
+        }
+        else
+        {
+            InfoButton.ClearValue(Control.BackgroundProperty);
+            InfoButtonIcon.Foreground = accentBrush;
+        }
+
+        bool settingsActive = _currentTab == AppTab.Settings;
+        if (settingsActive)
+        {
+            SettingsButton.Background = accentBrush;
+            SettingsButtonIcon.Foreground = whiteBrush;
+        }
+        else
+        {
+            SettingsButton.ClearValue(Control.BackgroundProperty);
+            SettingsButtonIcon.Foreground = accentBrush;
+        }
+    }
+
+    private void RefreshSettingsView()
+    {
+        SettingsPathTextBox.Text = _downloadDirectory;
+        SettingsEngineStatusText.Text = "Checking yt-dlp & FFmpeg status...";
+        _ = Task.Run(async () =>
+        {
+            var ver = await _downloader.GetYtDlpVersionAsync();
+            var hasFfmpeg = _downloader.FindExecutable("ffmpeg.exe") != null;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                SettingsEngineStatusText.Text = $"yt-dlp: {ver}  •  FFmpeg: {(hasFfmpeg ? "ready" : "auto-install on first download")}";
+            });
+        });
+    }
+
+    private async void BrowseSettingsFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FolderPicker
+        {
+            SuggestedStartLocation = PickerLocationId.Downloads
+        };
+        picker.FileTypeFilter.Add("*");
+
+        var hwnd = WindowNative.GetWindowHandle(this);
+        InitializeWithWindow.Initialize(picker, hwnd);
+
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder != null)
+        {
+            _downloadDirectory = folder.Path;
+            Directory.CreateDirectory(_downloadDirectory);
+            SettingsPathTextBox.Text = _downloadDirectory;
+            SaveUserSettings();
+        }
+    }
+
+    private async void SettingsUpdateYtDlp_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsUpdateYtDlpBtn.IsEnabled = false;
+        SettingsUpdateFfmpegBtn.IsEnabled = false;
+        SettingsEngineStatusText.Text = "Downloading latest yt-dlp...";
+        try
+        {
+            await _downloader.DownloadLatestYtDlpAsync();
+            var ver = await _downloader.GetYtDlpVersionAsync();
+            var hasFfmpeg = _downloader.FindExecutable("ffmpeg.exe") != null;
+            SettingsEngineStatusText.Text = $"yt-dlp: {ver} (up to date)  •  FFmpeg: {(hasFfmpeg ? "ready" : "auto-install")}";
+        }
+        catch (Exception ex)
+        {
+            SettingsEngineStatusText.Text = $"yt-dlp update failed: {ex.Message}";
+        }
+        finally
+        {
+            SettingsUpdateYtDlpBtn.IsEnabled = true;
+            SettingsUpdateFfmpegBtn.IsEnabled = true;
+        }
+    }
+
+    private async void SettingsUpdateFfmpeg_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsUpdateYtDlpBtn.IsEnabled = false;
+        SettingsUpdateFfmpegBtn.IsEnabled = false;
+        SettingsEngineStatusText.Text = "Downloading latest FFmpeg...";
+        try
+        {
+            await _downloader.DownloadLatestFfmpegAsync();
+            var ver = await _downloader.GetYtDlpVersionAsync();
+            SettingsEngineStatusText.Text = $"yt-dlp: {ver}  •  FFmpeg: updated";
+        }
+        catch (Exception ex)
+        {
+            SettingsEngineStatusText.Text = $"FFmpeg update failed: {ex.Message}";
+        }
+        finally
+        {
+            SettingsUpdateYtDlpBtn.IsEnabled = true;
+            SettingsUpdateFfmpegBtn.IsEnabled = true;
+        }
+    }
+
+    private void OpenLinkedIn_Click(object sender, RoutedEventArgs e) =>
+        OpenUrl("https://www.linkedin.com/in/iam-aryandas");
+
+    private void OpenGitHubProfile_Click(object sender, RoutedEventArgs e) =>
+        OpenUrl("https://github.com/aryandas079");
+
+    private void OpenInstagram_Click(object sender, RoutedEventArgs e) =>
+        OpenUrl("https://www.instagram.com/iam_aryandas");
+
+    private void StarGitHubRepo_Click(object sender, RoutedEventArgs e) =>
+        OpenUrl("https://github.com/aryandas079/youtube_video_download");
+
+    private void OpenStorePublisher_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "ms-windows-store://publisher/?name=aryandas",
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            OpenUrl("https://apps.microsoft.com/search?query=aryandas");
+        }
+    }
+
+    private static void OpenUrl(string url)
+    {
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = url,
+            UseShellExecute = true
+        });
     }
 
     private void ModeTab_Click(object sender, RoutedEventArgs e)
@@ -225,7 +569,7 @@ public sealed partial class MainWindow : Window
         StyleModeTab(ModePlaylistTab, _selectedMode == DownloadMode.Playlist);
 
         bool isPlaylist = _selectedMode == DownloadMode.Playlist;
-        bool playlistAsAudio = (PlaylistTypeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "audio";
+        bool playlistAsAudio = (PlaylistTypeComboBox?.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "audio";
         bool showAudio = _selectedMode == DownloadMode.Audio || (isPlaylist && playlistAsAudio);
 
         PlaylistOptionsPanel.Visibility = isPlaylist ? Visibility.Visible : Visibility.Collapsed;
@@ -246,12 +590,22 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private static void StyleModeTab(Button btn, bool active)
+    private void StyleModeTab(Button btn, bool active)
     {
-        btn.Background = active ? StormGreyBrush : WhiteSmokeBrush;
-        btn.Foreground = active ? WhiteSmokeBrush : StormGreyBrush;
-        if (btn.Content is TextBlock tb)
-            tb.Foreground = active ? WhiteSmokeBrush : StormGreyBrush;
+        if (active)
+        {
+            btn.Background = new SolidColorBrush(GetSystemAccentColor());
+            btn.Foreground = new SolidColorBrush(Colors.White);
+            if (btn.Content is TextBlock tb)
+                tb.Foreground = new SolidColorBrush(Colors.White);
+        }
+        else
+        {
+            btn.Background = new SolidColorBrush(Colors.Transparent);
+            btn.ClearValue(Control.ForegroundProperty);
+            if (btn.Content is TextBlock tb)
+                tb.ClearValue(TextBlock.ForegroundProperty);
+        }
     }
 
     private DownloadOptions GetCurrentDownloadOptions()
@@ -281,246 +635,17 @@ public sealed partial class MainWindow : Window
 
         if (isAudio)
         {
-            if (AudioFormatComboBox != null) AudioFormatComboBox.SelectedIndex = 0; // .mp3
-            if (AudioBitDepthComboBox != null) AudioBitDepthComboBox.SelectedIndex = 0; // 24-bit
-            if (AudioSampleRateComboBox != null) AudioSampleRateComboBox.SelectedIndex = 2; // 48 kHz
+            if (AudioFormatComboBox != null) AudioFormatComboBox.SelectedIndex = 0;
+            if (AudioBitDepthComboBox != null) AudioBitDepthComboBox.SelectedIndex = 0;
+            if (AudioSampleRateComboBox != null) AudioSampleRateComboBox.SelectedIndex = 2;
         }
         else
         {
-            if (VideoFormatComboBox != null) VideoFormatComboBox.SelectedIndex = 0; // .mp4
-            if (VideoQualityComboBox != null) VideoQualityComboBox.SelectedIndex = 0; // Best Available
+            if (VideoFormatComboBox != null) VideoFormatComboBox.SelectedIndex = 0;
+            if (VideoQualityComboBox != null) VideoQualityComboBox.SelectedIndex = 0;
         }
 
         UpdateCustomizerUI();
-    }
-
-    private async void InfoButton_Click(object sender, RoutedEventArgs e)
-    {
-        var panel = new StackPanel
-        {
-            Spacing = 10,
-            Background = WhiteSmokeBrush,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "Developed by Aryan Das",
-                    FontSize = 16,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Foreground = StormGreyBrush
-                },
-                new TextBlock
-                {
-                    Text = "Follow me on my socials:",
-                    FontSize = 13,
-                    Foreground = StormGreyBrush,
-                    Margin = new Thickness(0, 4, 0, 0)
-                },
-                CreateSocialLink("LinkedIn  @iam-aryandas", "https://www.linkedin.com/in/iam-aryandas"),
-                CreateSocialLink("GitHub  @aryandas079", "https://github.com/aryandas079"),
-                CreateSocialLink("Instagram  @iam_aryandas", "https://www.instagram.com/iam_aryandas")
-            }
-        };
-
-        var dialog = new ContentDialog
-        {
-            Title = "About",
-            Content = panel,
-            CloseButtonText = "Close",
-            DefaultButton = ContentDialogButton.Close,
-            Background = WhiteSmokeBrush,
-            Foreground = StormGreyBrush,
-            XamlRoot = Content.XamlRoot
-        };
-
-        await dialog.ShowAsync();
-    }
-
-    private static HyperlinkButton CreateSocialLink(string label, string url)
-    {
-        return new HyperlinkButton
-        {
-            Content = label,
-            NavigateUri = new Uri(url),
-            Foreground = StormGreyBrush,
-            Padding = new Thickness(0, 2, 0, 2)
-        };
-    }
-
-    private async void SettingsButton_Click(object sender, RoutedEventArgs e)
-    {
-        var pathBox = new TextBox
-        {
-            Text = _downloadDirectory,
-            IsReadOnly = true,
-            Background = WhiteSmokeBrush,
-            Foreground = StormGreyBrush,
-            BorderBrush = StormGreyBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8)
-        };
-
-        var browseBtn = new Button
-        {
-            Content = "Choose Folder...",
-            Background = StormGreyBrush,
-            Foreground = WhiteSmokeBrush,
-            CornerRadius = new CornerRadius(8),
-            HorizontalAlignment = HorizontalAlignment.Left
-        };
-
-        browseBtn.Click += async (_, _) =>
-        {
-            var picker = new FolderPicker
-            {
-                SuggestedStartLocation = PickerLocationId.Downloads
-            };
-            picker.FileTypeFilter.Add("*");
-
-            var hwnd = WindowNative.GetWindowHandle(this);
-            InitializeWithWindow.Initialize(picker, hwnd);
-
-            var folder = await picker.PickSingleFolderAsync();
-            if (folder != null)
-            {
-                pathBox.Text = folder.Path;
-            }
-        };
-
-        var versionText = new TextBlock
-        {
-            Text = "Checking yt-dlp version...",
-            FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromArgb(255, 100, 116, 139))
-        };
-
-        var updateYtDlpBtn = new Button
-        {
-            Content = "Update yt-dlp Now",
-            Background = new SolidColorBrush(Color.FromArgb(255, 78, 107, 138)),
-            Foreground = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
-            CornerRadius = new CornerRadius(8)
-        };
-
-        var updateFfmpegBtn = new Button
-        {
-            Content = "Update FFmpeg Now",
-            Background = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
-            Foreground = new SolidColorBrush(Color.FromArgb(255, 44, 62, 80)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(255, 203, 213, 225)),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8)
-        };
-
-        updateYtDlpBtn.Click += async (_, _) =>
-        {
-            updateYtDlpBtn.IsEnabled = false;
-            updateFfmpegBtn.IsEnabled = false;
-            versionText.Text = "Downloading latest yt-dlp...";
-            try
-            {
-                await _downloader.DownloadLatestYtDlpAsync();
-                var ver = await _downloader.GetYtDlpVersionAsync();
-                versionText.Text = $"yt-dlp version: {ver} (up to date)";
-            }
-            catch (Exception ex)
-            {
-                versionText.Text = $"yt-dlp update failed: {ex.Message}";
-            }
-            finally
-            {
-                updateYtDlpBtn.IsEnabled = true;
-                updateFfmpegBtn.IsEnabled = true;
-            }
-        };
-
-        updateFfmpegBtn.Click += async (_, _) =>
-        {
-            updateYtDlpBtn.IsEnabled = false;
-            updateFfmpegBtn.IsEnabled = false;
-            versionText.Text = "Downloading latest FFmpeg...";
-            try
-            {
-                await _downloader.DownloadLatestFfmpegAsync();
-                var ver = await _downloader.GetYtDlpVersionAsync();
-                versionText.Text = $"yt-dlp: {ver} • FFmpeg: updated";
-            }
-            catch (Exception ex)
-            {
-                versionText.Text = $"FFmpeg update failed: {ex.Message}";
-            }
-            finally
-            {
-                updateYtDlpBtn.IsEnabled = true;
-                updateFfmpegBtn.IsEnabled = true;
-            }
-        };
-
-        _ = Task.Run(async () =>
-        {
-            var ver = await _downloader.GetYtDlpVersionAsync();
-            var hasFfmpeg = _downloader.FindExecutable("ffmpeg.exe") != null;
-            DispatcherQueue.TryEnqueue(() => versionText.Text = $"yt-dlp: {ver} • FFmpeg: {(hasFfmpeg ? "ready" : "auto-install")}");
-        });
-
-        var engineButtonsRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children = { updateYtDlpBtn, updateFfmpegBtn }
-        };
-
-        var panel = new StackPanel
-        {
-            Spacing = 12,
-            Background = WhiteSmokeBrush,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "Download Directory",
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Foreground = StormGreyBrush
-                },
-                pathBox,
-                browseBtn,
-                new Border
-                {
-                    Height = 1,
-                    Background = new SolidColorBrush(Color.FromArgb(255, 203, 213, 225)),
-                    Margin = new Thickness(0, 4, 0, 4)
-                },
-                new TextBlock
-                {
-                    Text = "Downloader Engines (yt-dlp & FFmpeg)",
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Foreground = StormGreyBrush
-                },
-                versionText,
-                engineButtonsRow
-            }
-        };
-
-        var dialog = new ContentDialog
-        {
-            Title = "Settings",
-            Content = panel,
-            PrimaryButtonText = "Save",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            Background = WhiteSmokeBrush,
-            Foreground = StormGreyBrush,
-            XamlRoot = Content.XamlRoot
-        };
-
-        var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(pathBox.Text))
-        {
-            _downloadDirectory = pathBox.Text;
-            Directory.CreateDirectory(_downloadDirectory);
-            if (LibraryView.Visibility == Visibility.Visible)
-                RefreshLibrary();
-        }
     }
 
     private async void DownloadButton_Click(object sender, RoutedEventArgs e)
@@ -610,14 +735,12 @@ public sealed partial class MainWindow : Window
                 Content = new TextBlock
                 {
                     Text = "Selected setting is not available, keep it default?",
-                    Foreground = new SolidColorBrush(Color.FromArgb(255, 44, 62, 80)),
                     TextWrapping = TextWrapping.Wrap
                 },
                 PrimaryButtonText = "Keep Default",
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Primary,
-                Background = new SolidColorBrush(Color.FromArgb(255, 255, 255, 255)),
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 44, 62, 80)),
+                RequestedTheme = RootGrid.RequestedTheme,
                 XamlRoot = Content.XamlRoot
             };
 
@@ -631,7 +754,6 @@ public sealed partial class MainWindow : Window
         {
             ShowNotice($"Error: {ex.Message}");
             ActiveDownloadCard.Visibility = Visibility.Collapsed;
-            DownloaderHeroState.Visibility = Visibility.Visible;
         }
         finally
         {
@@ -737,14 +859,12 @@ public sealed partial class MainWindow : Window
             Content = new TextBlock
             {
                 Text = $"Are you sure you want to delete \"{fileName}\"?",
-                Foreground = StormGreyBrush,
                 TextWrapping = TextWrapping.Wrap
             },
             PrimaryButtonText = "Delete",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
-            Background = WhiteSmokeBrush,
-            Foreground = StormGreyBrush,
+            RequestedTheme = RootGrid.RequestedTheme,
             XamlRoot = Content.XamlRoot
         };
 

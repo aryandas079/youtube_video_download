@@ -4,31 +4,30 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Haze Media Download">
 
-    <Grid Background="#F5F8FB" RowDefinitions="Auto,Auto,*">
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" RowDefinitions="Auto,Auto,*">
         <!-- Dedicated Window Title Bar -->
         <Grid x:Name="AppTitleBar"
               Grid.Row="0"
               Height="36"
               Padding="16,0"
-              Background="#FFFFFF">
+              Background="Transparent">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Border CornerRadius="5" Width="20" Height="20" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1">
-                    <Image Source="ms-appx:///Assets/app.png" Width="18" Height="18" Stretch="UniformToFill" />
-                </Border>
-                <TextBlock Text="Haze Media Download"
+                <Image Source="ms-appx:///Assets/app_logo.png" Width="20" Height="20" Stretch="Uniform" />
+                <TextBlock x:Name="TitleBarLabel"
+                           Text="Haze Media Download"
                            FontSize="12"
                            FontWeight="SemiBold"
-                           Foreground="#2C3E50"
+                           Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                            VerticalAlignment="Center" />
             </StackPanel>
         </Grid>
 
         <!-- Top Navigation Bar -->
-        <Grid Grid.Row="1"
+        <Grid x:Name="TopNavBar"
+              Grid.Row="1"
               Height="62"
               Padding="24,8"
-              Background="#FFFFFF"
-              BorderBrush="#E2E8F0"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
               BorderThickness="0,0,0,1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -36,15 +35,16 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- Left: Segmented Tab Strip + Non-YouTube Sites Dropdown -->
+            <!-- Left: Segmented Tab Strip + Other Sites Dropdown -->
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                <Border BorderBrush="#CBD5E1"
+                <Border x:Name="NavTabContainer"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
                         CornerRadius="10"
                         Padding="3"
                         Width="290"
                         Height="42"
-                        Background="#F8FAFC"
+                        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                         VerticalAlignment="Center">
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="3">
                         <Button x:Name="DownloaderNavButton"
@@ -83,71 +83,39 @@
                     </Grid>
                 </Border>
 
-                <!-- Non-YouTube Sites Searchable Dropdown -->
+                <!-- Other Sites Searchable Dropdown -->
                 <Button x:Name="SitesDropdownButton"
                         Height="42"
                         CornerRadius="10"
-                        Background="#FFFFFF"
-                        Foreground="#2C3E50"
-                        BorderBrush="#CBD5E1"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
                         Padding="14,0"
                         VerticalAlignment="Center"
                         ToolTipService.ToolTip="Download from any other supported website">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon x:Name="SitesDropdownIcon" Glyph="&#xE774;" FontSize="14" Foreground="#4E6B8A" />
+                        <FontIcon x:Name="SitesDropdownIcon" Glyph="&#xE774;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                         <TextBlock x:Name="SitesDropdownText"
                                    Text="Other Sites"
                                    FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Foreground="#2C3E50" />
-                        <FontIcon x:Name="SitesDropdownChevron" Glyph="&#xE70D;" FontSize="11" Foreground="#64748B" />
+                                   FontWeight="SemiBold" />
+                        <FontIcon x:Name="SitesDropdownChevron" Glyph="&#xE70D;" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
 
                     <Button.Flyout>
                         <Flyout x:Name="SitesFlyout" Placement="BottomEdgeAlignedLeft">
-                            <Flyout.FlyoutPresenterStyle>
-                                <Style TargetType="FlyoutPresenter">
-                                    <Setter Property="Background" Value="#FFFFFF" />
-                                    <Setter Property="BorderBrush" Value="#CBD5E1" />
-                                    <Setter Property="BorderThickness" Value="1" />
-                                    <Setter Property="CornerRadius" Value="12" />
-                                    <Setter Property="Padding" Value="12" />
-                                </Style>
-                            </Flyout.FlyoutPresenterStyle>
-
-                            <StackPanel Width="310" Spacing="10" Background="#FFFFFF">
-                                <!-- Search Box on Top -->
-                                <Border Background="#F8FAFC"
-                                        BorderBrush="#CBD5E1"
-                                        BorderThickness="1"
-                                        CornerRadius="8"
-                                        Padding="10,0"
-                                        Height="38">
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                        <FontIcon Grid.Column="0"
-                                                  Glyph="&#xE721;"
-                                                  FontSize="13"
-                                                  Foreground="#64748B"
-                                                  VerticalAlignment="Center" />
-                                        <TextBox x:Name="SiteSearchTextBox"
-                                                 Grid.Column="1"
-                                                 PlaceholderText="Search supported sites..."
-                                                 FontSize="13"
-                                                 Background="Transparent"
-                                                 Foreground="#2C3E50"
-                                                 BorderThickness="0"
-                                                 VerticalAlignment="Center"
-                                                 TextChanged="SiteSearchTextBox_TextChanged" />
-                                    </Grid>
-                                </Border>
+                            <StackPanel Width="310" Spacing="10">
+                                <TextBox x:Name="SiteSearchTextBox"
+                                         PlaceholderText="Search 1,750+ supported sites..."
+                                         FontSize="13"
+                                         TextChanged="SiteSearchTextBox_TextChanged" />
 
                                 <TextBlock x:Name="SiteCountTextBlock"
                                            FontSize="11"
-                                           Foreground="#64748B"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                            Margin="2,0" />
 
-                                <!-- Scrollable List of Supported Sites -->
                                 <ListView x:Name="SitesListView"
                                           Height="300"
                                           SelectionMode="Single"
@@ -164,7 +132,6 @@
                                         <DataTemplate>
                                             <TextBlock Text="{Binding}"
                                                        FontSize="13"
-                                                       Foreground="#2C3E50"
                                                        TextTrimming="CharacterEllipsis" />
                                         </DataTemplate>
                                     </ListView.ItemTemplate>
@@ -175,32 +142,30 @@
                 </Button>
             </StackPanel>
 
-            <!-- Top Right: Info (i) + Settings Gear -->
+            <!-- Top Right: Info (About Tab) + Settings Tab -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <Button x:Name="InfoButton"
                         Click="InfoButton_Click"
-                        Background="#FFFFFF"
-                        BorderBrush="#CBD5E1"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
                         CornerRadius="10"
                         Width="40"
                         Height="40"
                         Padding="0"
                         ToolTipService.ToolTip="About">
-                    <FontIcon Glyph="&#xE946;" FontSize="16" Foreground="#4E6B8A" />
+                    <FontIcon x:Name="InfoButtonIcon" Glyph="&#xE946;" FontSize="16" />
                 </Button>
 
                 <Button x:Name="SettingsButton"
                         Click="SettingsButton_Click"
-                        Background="#FFFFFF"
-                        BorderBrush="#CBD5E1"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                         BorderThickness="1"
                         CornerRadius="10"
                         Width="40"
                         Height="40"
                         Padding="0"
                         ToolTipService.ToolTip="Settings">
-                    <FontIcon Glyph="&#xE713;" FontSize="16" Foreground="#4E6B8A" />
+                    <FontIcon x:Name="SettingsButtonIcon" Glyph="&#xE713;" FontSize="16" />
                 </Button>
             </StackPanel>
         </Grid>
@@ -210,15 +175,14 @@
 
             <!-- VIEW 1: DOWNLOADER -->
             <Grid x:Name="DownloaderView" Visibility="Visible" RowDefinitions="Auto,*">
-                <!-- Top Row: Address Bar + Customizer + Download -->
                 <Grid Grid.Row="0"
                       HorizontalAlignment="Stretch"
                       MaxWidth="820"
                       ColumnDefinitions="*,Auto,Auto"
                       ColumnSpacing="12">
                     <Border Grid.Column="0"
-                            Background="#FFFFFF"
-                            BorderBrush="#CBD5E1"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                             BorderThickness="1"
                             CornerRadius="10"
                             Height="46"
@@ -227,14 +191,13 @@
                             <FontIcon Grid.Column="0"
                                       Glyph="&#xE71B;"
                                       FontSize="15"
-                                      Foreground="#64748B"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                       VerticalAlignment="Center" />
                             <TextBox x:Name="UrlTextBox"
                                      Grid.Column="1"
                                      FontSize="14"
                                      PlaceholderText="Paste video, audio, or playlist link here..."
                                      Background="Transparent"
-                                     Foreground="#2C3E50"
                                      BorderThickness="0"
                                      VerticalAlignment="Center" />
                         </Grid>
@@ -245,41 +208,28 @@
                             Grid.Column="1"
                             Height="46"
                             CornerRadius="10"
-                            Background="#FFFFFF"
-                            Foreground="#2C3E50"
-                            BorderBrush="#CBD5E1"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                             BorderThickness="1"
                             Padding="14,0"
                             ToolTipService.ToolTip="Customize format &amp; quality">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE9E9;" FontSize="14" Foreground="#4E6B8A" />
+                            <FontIcon Glyph="&#xE9E9;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                             <TextBlock x:Name="CustomizerSummaryText"
                                        Text="MP4 • Best"
                                        FontSize="13"
-                                       FontWeight="SemiBold"
-                                       Foreground="#2C3E50" />
-                            <FontIcon Glyph="&#xE70D;" FontSize="11" Foreground="#64748B" />
+                                       FontWeight="SemiBold" />
+                            <FontIcon Glyph="&#xE70D;" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
 
                         <Button.Flyout>
                             <Flyout Placement="BottomEdgeAlignedRight">
-                                <Flyout.FlyoutPresenterStyle>
-                                    <Style TargetType="FlyoutPresenter">
-                                        <Setter Property="Background" Value="#FFFFFF" />
-                                        <Setter Property="BorderBrush" Value="#CBD5E1" />
-                                        <Setter Property="BorderThickness" Value="1" />
-                                        <Setter Property="CornerRadius" Value="12" />
-                                        <Setter Property="Padding" Value="16" />
-                                    </Style>
-                                </Flyout.FlyoutPresenterStyle>
-
-                                <StackPanel Width="340" Spacing="14" Background="#FFFFFF">
-                                    <!-- Top Mode Tabs: Video | Audio | Playlist -->
-                                    <Border BorderBrush="#CBD5E1"
+                                <StackPanel Width="340" Spacing="14">
+                                    <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                             BorderThickness="1"
                                             CornerRadius="8"
                                             Padding="3"
-                                            Background="#F8FAFC">
+                                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
                                         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
                                             <Button x:Name="ModeVideoTab"
                                                     Grid.Column="0"
@@ -314,9 +264,8 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- Playlist Type Selector -->
                                     <StackPanel x:Name="PlaylistOptionsPanel" Visibility="Collapsed" Spacing="6">
-                                        <TextBlock Text="Download Playlist As" FontSize="12" FontWeight="SemiBold" Foreground="#2C3E50" />
+                                        <TextBlock Text="Download Playlist As" FontSize="12" FontWeight="SemiBold" />
                                         <ComboBox x:Name="PlaylistTypeComboBox"
                                                   HorizontalAlignment="Stretch"
                                                   SelectedIndex="0"
@@ -326,10 +275,9 @@
                                         </ComboBox>
                                     </StackPanel>
 
-                                    <!-- Video Options Panel -->
                                     <StackPanel x:Name="VideoOptionsPanel" Visibility="Visible" Spacing="12">
                                         <StackPanel Spacing="6">
-                                            <TextBlock Text="Video Format" FontSize="12" FontWeight="SemiBold" Foreground="#2C3E50" />
+                                            <TextBlock Text="Video Format" FontSize="12" FontWeight="SemiBold" />
                                             <ComboBox x:Name="VideoFormatComboBox"
                                                       HorizontalAlignment="Stretch"
                                                       SelectedIndex="0"
@@ -344,7 +292,7 @@
                                         </StackPanel>
 
                                         <StackPanel Spacing="6">
-                                            <TextBlock Text="Video Quality" FontSize="12" FontWeight="SemiBold" Foreground="#2C3E50" />
+                                            <TextBlock Text="Video Quality" FontSize="12" FontWeight="SemiBold" />
                                             <ComboBox x:Name="VideoQualityComboBox"
                                                       HorizontalAlignment="Stretch"
                                                       SelectedIndex="0"
@@ -363,10 +311,9 @@
                                         </StackPanel>
                                     </StackPanel>
 
-                                    <!-- Audio Options Panel -->
                                     <StackPanel x:Name="AudioOptionsPanel" Visibility="Collapsed" Spacing="12">
                                         <StackPanel Spacing="6">
-                                            <TextBlock Text="Audio Format" FontSize="12" FontWeight="SemiBold" Foreground="#2C3E50" />
+                                            <TextBlock Text="Audio Format" FontSize="12" FontWeight="SemiBold" />
                                             <ComboBox x:Name="AudioFormatComboBox"
                                                       HorizontalAlignment="Stretch"
                                                       SelectedIndex="0"
@@ -383,7 +330,7 @@
 
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                                             <StackPanel Grid.Column="0" Spacing="6">
-                                                <TextBlock Text="Bit Depth" FontSize="12" FontWeight="SemiBold" Foreground="#2C3E50" />
+                                                <TextBlock Text="Bit Depth" FontSize="12" FontWeight="SemiBold" />
                                                 <ComboBox x:Name="AudioBitDepthComboBox"
                                                           HorizontalAlignment="Stretch"
                                                           SelectedIndex="0"
@@ -396,7 +343,7 @@
                                             </StackPanel>
 
                                             <StackPanel Grid.Column="1" Spacing="6">
-                                                <TextBlock Text="Sample Rate" FontSize="12" FontWeight="SemiBold" Foreground="#2C3E50" />
+                                                <TextBlock Text="Sample Rate" FontSize="12" FontWeight="SemiBold" />
                                                 <ComboBox x:Name="AudioSampleRateComboBox"
                                                           HorizontalAlignment="Stretch"
                                                           SelectedIndex="2"
@@ -416,69 +363,64 @@
                         </Button.Flyout>
                     </Button>
 
-                    <!-- Download Button -->
+                    <!-- Download Button (Follows Windows System Accent) -->
                     <Button x:Name="DownloadButton"
                             Grid.Column="2"
+                            Style="{StaticResource AccentButtonStyle}"
                             Height="46"
                             MinWidth="136"
                             CornerRadius="10"
-                            Background="#4E6B8A"
-                            Foreground="#FFFFFF"
-                            BorderThickness="0"
                             Click="DownloadButton_Click">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE896;" FontSize="15" Foreground="#FFFFFF" />
-                            <TextBlock Text="Download"
-                                       FontSize="14"
-                                       FontWeight="SemiBold"
-                                       Foreground="#FFFFFF" />
+                            <FontIcon Glyph="&#xE896;" FontSize="15" />
+                            <TextBlock Text="Download" FontSize="14" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
                 </Grid>
 
-                <!-- Center Area: Empty Hero OR Active Download Card -->
+                <!-- Center Area: Blended Logo Hero OR Active Download / Error Card -->
                 <Grid Grid.Row="1" MaxWidth="820" HorizontalAlignment="Stretch">
-                    <!-- Empty / Idle Hero State -->
                     <StackPanel x:Name="DownloaderHeroState"
                                 VerticalAlignment="Center"
                                 HorizontalAlignment="Center"
-                                Spacing="12">
-                        <Image Source="ms-appx:///Assets/app.png"
-                               Width="136" Height="136"
-                               Stretch="Uniform"
-                               HorizontalAlignment="Center"
-                               AutomationProperties.Name="Haze Media Download" />
+                                Spacing="14">
+                        <Grid Width="136" Height="136" HorizontalAlignment="Center">
+                            <Ellipse Width="136" Height="136" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                            <Image Source="ms-appx:///Assets/app_logo.png"
+                                   Width="96"
+                                   Height="96"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                        </Grid>
+
                         <TextBlock x:Name="HeroTitleTextBlock"
                                    Text="Download Videos &amp; Audio"
                                    FontSize="22"
                                    FontWeight="Bold"
-                                   Foreground="#2C3E50"
                                    HorizontalAlignment="Center" />
                         <TextBlock x:Name="HeroSubtitleTextBlock"
                                    Text="Paste a video, audio, or playlist link above and click Download."
                                    FontSize="14"
-                                   Foreground="#64748B"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    HorizontalAlignment="Center" />
                     </StackPanel>
 
-                    <!-- Active Download Card -->
                     <StackPanel VerticalAlignment="Top" Margin="0,24,0,0" Spacing="12">
                         <Border x:Name="ActiveDownloadCard"
                                 Visibility="Collapsed"
-                                Background="#FFFFFF"
-                                BorderBrush="#CBD5E1"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1"
                                 CornerRadius="12"
                                 Padding="20">
                             <StackPanel Spacing="10">
-                                <!-- Top Row: File Name + Pause & Cross Buttons -->
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                     <TextBlock x:Name="FileNameTextBlock"
                                                Grid.Column="0"
                                                Text="Preparing..."
                                                FontSize="15"
                                                FontWeight="SemiBold"
-                                               Foreground="#2C3E50"
                                                TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Center" />
 
@@ -489,11 +431,8 @@
                                                 Height="34"
                                                 Padding="0"
                                                 CornerRadius="8"
-                                                Background="#F8FAFC"
-                                                BorderBrush="#CBD5E1"
-                                                BorderThickness="1"
                                                 ToolTipService.ToolTip="Pause">
-                                            <FontIcon x:Name="PauseResumeIcon" Glyph="&#xE769;" FontSize="13" Foreground="#4E6B8A" />
+                                            <FontIcon x:Name="PauseResumeIcon" Glyph="&#xE769;" FontSize="13" />
                                         </Button>
 
                                         <Button x:Name="CancelCloseButton"
@@ -502,39 +441,31 @@
                                                 Height="34"
                                                 Padding="0"
                                                 CornerRadius="8"
-                                                Background="#F8FAFC"
-                                                BorderBrush="#CBD5E1"
-                                                BorderThickness="1"
                                                 ToolTipService.ToolTip="Cancel">
-                                            <FontIcon Glyph="&#xE711;" FontSize="13" Foreground="#4E6B8A" />
+                                            <FontIcon Glyph="&#xE711;" FontSize="13" />
                                         </Button>
                                     </StackPanel>
                                 </Grid>
 
-                                <!-- Percentage Completion on Top Right -->
                                 <TextBlock x:Name="PercentTextBlock"
                                            HorizontalAlignment="Right"
                                            Text="0%"
                                            FontSize="13"
                                            FontWeight="SemiBold"
-                                           Foreground="#4E6B8A" />
+                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
 
-                                <!-- Progress Bar -->
                                 <ProgressBar x:Name="DownloadProgressBar"
                                              Minimum="0"
                                              Maximum="100"
                                              Value="0"
-                                             Height="8"
-                                             Foreground="#4E6B8A"
-                                             Background="#E2E8F0" />
+                                             Height="8" />
 
-                                <!-- Bottom Row: Size on Left + Speed on Right -->
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock x:Name="SizeTextBlock"
                                                Grid.Column="0"
                                                Text="--"
                                                FontSize="12"
-                                               Foreground="#64748B"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                VerticalAlignment="Center" />
 
                                     <TextBlock x:Name="SpeedTextBlock"
@@ -542,79 +473,65 @@
                                                Text="--"
                                                FontSize="12"
                                                FontWeight="SemiBold"
-                                               Foreground="#4E6B8A"
+                                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                                VerticalAlignment="Center" />
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        <!-- Error & Log Card (Surfaces actual yt-dlp error + Copy Log + Update Engine) -->
+                        <!-- Error & Log Card -->
                         <Border x:Name="ErrorLogCard"
                                 Visibility="Collapsed"
-                                Background="#FFFFFF"
-                                BorderBrush="#CBD5E1"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                 BorderThickness="1"
                                 CornerRadius="12"
                                 Padding="18">
                             <StackPanel Spacing="12">
                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                        <FontIcon Glyph="&#xE783;" FontSize="16" Foreground="#4E6B8A" />
-                                        <TextBlock Text="Download Error"
-                                                   FontSize="15"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="#2C3E50" />
+                                        <FontIcon Glyph="&#xE783;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                        <TextBlock Text="Download Error" FontSize="15" FontWeight="SemiBold" />
                                     </StackPanel>
 
                                     <Button x:Name="ErrorUpdateEngineButton"
                                             Grid.Column="1"
                                             Click="ErrorUpdateEngineButton_Click"
                                             Style="{StaticResource AccentButtonStyle}"
-                                            Background="#4E6B8A"
-                                            Foreground="#FFFFFF"
-                                            BorderThickness="0"
                                             CornerRadius="8"
                                             Height="32"
                                             Padding="12,0">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <FontIcon Glyph="&#xE895;" FontSize="12" Foreground="#FFFFFF" />
-                                            <TextBlock x:Name="ErrorUpdateEngineText" Text="Update Engines" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                                            <FontIcon Glyph="&#xE895;" FontSize="12" />
+                                            <TextBlock x:Name="ErrorUpdateEngineText" Text="Update Engines" FontSize="12" FontWeight="SemiBold" />
                                         </StackPanel>
                                     </Button>
 
                                     <Button x:Name="CopyLogButton"
                                             Grid.Column="2"
                                             Click="CopyLogButton_Click"
-                                            Background="#F8FAFC"
-                                            Foreground="#2C3E50"
-                                            BorderBrush="#CBD5E1"
-                                            BorderThickness="1"
                                             CornerRadius="8"
                                             Height="32"
                                             Padding="12,0">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <FontIcon Glyph="&#xE8C8;" FontSize="12" Foreground="#4E6B8A" />
-                                            <TextBlock x:Name="CopyLogButtonText" Text="Copy Log" FontSize="12" FontWeight="SemiBold" Foreground="#2C3E50" />
+                                            <FontIcon Glyph="&#xE8C8;" FontSize="12" />
+                                            <TextBlock x:Name="CopyLogButtonText" Text="Copy Log" FontSize="12" FontWeight="SemiBold" />
                                         </StackPanel>
                                     </Button>
 
                                     <Button Grid.Column="3"
                                             Click="DismissErrorButton_Click"
-                                            Background="#F8FAFC"
-                                            BorderBrush="#CBD5E1"
-                                            BorderThickness="1"
                                             CornerRadius="8"
                                             Width="32"
                                             Height="32"
                                             Padding="0"
                                             ToolTipService.ToolTip="Dismiss">
-                                        <FontIcon Glyph="&#xE711;" FontSize="11" Foreground="#4E6B8A" />
+                                        <FontIcon Glyph="&#xE711;" FontSize="11" />
                                     </Button>
                                 </Grid>
 
                                 <TextBlock x:Name="NoticeTextBlock"
                                            FontSize="13"
-                                           Foreground="#2C3E50"
                                            TextWrapping="Wrap"
                                            IsTextSelectionEnabled="True" />
 
@@ -629,9 +546,6 @@
                                              Height="160"
                                              FontFamily="Consolas"
                                              FontSize="11.5"
-                                             Background="#F8FAFC"
-                                             Foreground="#2C3E50"
-                                             BorderBrush="#CBD5E1"
                                              ScrollViewer.VerticalScrollBarVisibility="Auto" />
                                 </Expander>
                             </StackPanel>
@@ -644,35 +558,28 @@
             <Grid x:Name="LibraryView" Visibility="Collapsed" RowDefinitions="Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
                     <StackPanel Grid.Column="0" Spacing="4">
-                        <TextBlock Text="Library"
-                                   FontSize="24"
-                                   FontWeight="Bold"
-                                   Foreground="#2C3E50" />
+                        <TextBlock Text="Library" FontSize="24" FontWeight="Bold" />
                         <TextBlock x:Name="LibraryPathTextBlock"
                                    FontSize="13"
-                                   Foreground="#64748B"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
                     <Button Grid.Column="1"
                             Click="OpenLibraryFolderButton_Click"
-                            Background="#4E6B8A"
-                            Foreground="#FFFFFF"
-                            BorderThickness="0"
+                            Style="{StaticResource AccentButtonStyle}"
                             CornerRadius="10"
                             Height="40"
                             Padding="16,0"
                             VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE838;" FontSize="14" Foreground="#FFFFFF" />
-                            <TextBlock Text="Open Folder" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" />
+                            <FontIcon Glyph="&#xE838;" FontSize="14" />
+                            <TextBlock Text="Open Folder" FontSize="13" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
                 </Grid>
 
-                <ListView x:Name="LibraryListView"
-                          Grid.Row="1"
-                          SelectionMode="None">
+                <ListView x:Name="LibraryListView" Grid.Row="1" SelectionMode="None">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -682,8 +589,8 @@
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="#FFFFFF"
-                                    BorderBrush="#CBD5E1"
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                                     BorderThickness="1"
                                     CornerRadius="12"
                                     Padding="18,14">
@@ -692,43 +599,36 @@
                                         <TextBlock Text="{Binding Name}"
                                                    FontSize="16"
                                                    FontWeight="SemiBold"
-                                                   Foreground="#2C3E50"
                                                    TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding SizeText}"
                                                    FontSize="13"
-                                                   Foreground="#64748B" />
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
 
                                     <Button Grid.Column="1"
                                             Tag="{Binding FullPath}"
                                             Click="DeleteLibraryItem_Click"
-                                            Background="#FFFFFF"
-                                            Foreground="#4E6B8A"
-                                            BorderBrush="#CBD5E1"
-                                            BorderThickness="1"
                                             CornerRadius="8"
                                             Height="38"
                                             Padding="14,0"
                                             VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <FontIcon Glyph="&#xE74D;" FontSize="14" Foreground="#4E6B8A" />
-                                            <TextBlock Text="Delete" Foreground="#4E6B8A" FontSize="13" FontWeight="SemiBold" />
+                                            <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                            <TextBlock Text="Delete" FontSize="13" FontWeight="SemiBold" />
                                         </StackPanel>
                                     </Button>
 
                                     <Button Grid.Column="2"
                                             Tag="{Binding FullPath}"
                                             Click="OpenLibraryItem_Click"
-                                            Background="#4E6B8A"
-                                            Foreground="#FFFFFF"
-                                            BorderThickness="0"
+                                            Style="{StaticResource AccentButtonStyle}"
                                             CornerRadius="8"
                                             Height="38"
                                             Padding="18,0"
                                             VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <FontIcon Glyph="&#xE8A7;" FontSize="14" Foreground="#FFFFFF" />
-                                            <TextBlock Text="Open" Foreground="#FFFFFF" FontSize="13" FontWeight="SemiBold" />
+                                            <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                                            <TextBlock Text="Open" FontSize="13" FontWeight="SemiBold" />
                                         </StackPanel>
                                     </Button>
                                 </Grid>
@@ -737,49 +637,307 @@
                     </ListView.ItemTemplate>
                 </ListView>
 
-                <!-- Library Empty State -->
+                <!-- Library Empty State (Blended Haze Logo, NO YouTube Icon) -->
                 <StackPanel x:Name="EmptyLibraryState"
                             Grid.Row="1"
                             VerticalAlignment="Center"
                             HorizontalAlignment="Center"
-                            Spacing="12"
+                            Spacing="14"
                             Visibility="Collapsed">
                     <Grid Width="136" Height="136" HorizontalAlignment="Center">
-                        <Ellipse Width="136" Height="136" Fill="#E8EFF6" />
-                        <Border Width="82"
-                                Height="62"
-                                CornerRadius="12"
-                                Background="#FFFFFF"
-                                BorderBrush="#94A3B8"
-                                BorderThickness="1.5"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center">
-                            <FontIcon Glyph="&#xE768;" FontSize="22" Foreground="#4E6B8A" />
-                        </Border>
-                        <Border Width="38"
-                                Height="38"
-                                CornerRadius="19"
-                                Background="#4E6B8A"
-                                BorderBrush="#FFFFFF"
-                                BorderThickness="2"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom"
-                                Margin="0,0,14,20">
-                            <FontIcon Glyph="&#xE896;" FontSize="15" Foreground="#FFFFFF" />
-                        </Border>
+                        <Ellipse Width="136" Height="136" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                        <Image Source="ms-appx:///Assets/app_logo.png"
+                               Width="96"
+                               Height="96"
+                               Stretch="Uniform"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
                     </Grid>
 
                     <TextBlock Text="No downloaded files yet."
                                FontSize="20"
                                FontWeight="Bold"
-                               Foreground="#2C3E50"
                                HorizontalAlignment="Center" />
                     <TextBlock Text="Downloaded videos and audio will appear here."
                                FontSize="14"
-                               Foreground="#64748B"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                HorizontalAlignment="Center" />
                 </StackPanel>
             </Grid>
+
+            <!-- VIEW 3: ABOUT (i Tab) -->
+            <ScrollViewer x:Name="AboutView" Visibility="Collapsed">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Stretch" Spacing="16" Padding="0,0,0,24">
+                    <TextBlock Text="About" FontSize="24" FontWeight="Bold" />
+
+                    <!-- App Details Card -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="22">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+                            <Grid Grid.Column="0" Width="80" Height="80" VerticalAlignment="Center">
+                                <Ellipse Width="80" Height="80" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                <Image Source="ms-appx:///Assets/app_logo.png"
+                                       Width="60"
+                                       Height="60"
+                                       Stretch="Uniform"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                            </Grid>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="Haze Media Download" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
+                                        <TextBlock Text="v1.0.2" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="A fast, clean Windows desktop downloader for videos, lossless high-resolution audio, and full playlists across 1,750+ supported websites — built natively with C# and WinUI 3."
+                                           FontSize="13.5"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Developed By & Socials Card -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="22">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="Developed by" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text="Aryan Das" FontSize="18" FontWeight="SemiBold" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Button Click="OpenLinkedIn_Click" CornerRadius="10" Padding="14,10">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Border Background="#0A66C2" CornerRadius="4" Width="26" Height="26">
+                                            <TextBlock Text="in" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="LinkedIn" FontSize="13" FontWeight="SemiBold" />
+                                            <TextBlock Text="@iam-aryandas" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Click="OpenGitHubProfile_Click" CornerRadius="10" Padding="14,10">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE774;" FontSize="20" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                        <StackPanel>
+                                            <TextBlock Text="GitHub" FontSize="13" FontWeight="SemiBold" />
+                                            <TextBlock Text="@aryandas079" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Click="OpenInstagram_Click" CornerRadius="10" Padding="14,10">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE722;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                        <StackPanel>
+                                            <TextBlock Text="Instagram" FontSize="13" FontWeight="SemiBold" />
+                                            <TextBlock Text="@iam_aryandas" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Community & More Apps Card -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="22">
+                        <StackPanel Spacing="14">
+                            <TextBlock Text="Support &amp; More Apps" FontSize="16" FontWeight="SemiBold" />
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                <Button Grid.Column="0"
+                                        Click="StarGitHubRepo_Click"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        CornerRadius="10"
+                                        Padding="16,14">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <FontIcon Glyph="&#xE734;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="Star us on GitHub" FontSize="14" FontWeight="SemiBold" />
+                                            <TextBlock Text="aryandas079/youtube_video_download" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Grid.Column="1"
+                                        Click="OpenStorePublisher_Click"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        CornerRadius="10"
+                                        Padding="16,14">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <FontIcon Glyph="&#xE719;" FontSize="20" />
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="More Apps by aryandas" FontSize="14" FontWeight="SemiBold" />
+                                            <TextBlock Text="Download our other apps on Microsoft Store" FontSize="12" Opacity="0.9" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- VIEW 4: SETTINGS (Gear Tab) -->
+            <ScrollViewer x:Name="SettingsView" Visibility="Collapsed">
+                <StackPanel MaxWidth="820" HorizontalAlignment="Stretch" Spacing="16" Padding="0,0,0,24">
+                    <TextBlock Text="Settings" FontSize="24" FontWeight="Bold" />
+
+                    <!-- Appearance & Theme Card -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="22">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Appearance &amp; Theme" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="Choose Light, Dark, or Tinted (follows your Windows system accent color)."
+                                           FontSize="13"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+
+                            <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="4"
+                                    Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                                    HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Button x:Name="ThemeLightButton"
+                                            Click="ThemeOption_Click"
+                                            Tag="Light"
+                                            CornerRadius="7"
+                                            BorderThickness="0"
+                                            Padding="18,8">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE706;" FontSize="14" />
+                                            <TextBlock Text="Light" FontSize="13" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="ThemeDarkButton"
+                                            Click="ThemeOption_Click"
+                                            Tag="Dark"
+                                            CornerRadius="7"
+                                            BorderThickness="0"
+                                            Padding="18,8">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE708;" FontSize="14" />
+                                            <TextBlock Text="Dark" FontSize="13" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="ThemeTintedButton"
+                                            Click="ThemeOption_Click"
+                                            Tag="Tinted"
+                                            CornerRadius="7"
+                                            BorderThickness="0"
+                                            Padding="18,8">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE790;" FontSize="14" />
+                                            <TextBlock Text="Tinted (Accent)" FontSize="13" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Download Directory Card -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="22">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Download Directory" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="Where downloaded videos, audio, and playlists are saved."
+                                           FontSize="13"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                <TextBox x:Name="SettingsPathTextBox"
+                                         Grid.Column="0"
+                                         IsReadOnly="True"
+                                         VerticalAlignment="Center" />
+                                <Button Grid.Column="1"
+                                        Click="BrowseSettingsFolder_Click"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        CornerRadius="8"
+                                        Height="36"
+                                        Padding="14,0">
+                                    <TextBlock Text="Choose Folder..." FontWeight="SemiBold" />
+                                </Button>
+                                <Button Grid.Column="2"
+                                        Click="OpenLibraryFolderButton_Click"
+                                        CornerRadius="8"
+                                        Height="36"
+                                        Padding="14,0"
+                                        ToolTipService.ToolTip="Open folder">
+                                    <FontIcon Glyph="&#xE838;" FontSize="14" />
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Downloader Engines Card -->
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="22">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Downloader Engines (yt-dlp &amp; FFmpeg)" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock x:Name="SettingsEngineStatusText"
+                                           Text="Checking engine status..."
+                                           FontSize="13"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button x:Name="SettingsUpdateYtDlpBtn"
+                                        Click="SettingsUpdateYtDlp_Click"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        CornerRadius="8"
+                                        Height="36"
+                                        Padding="16,0">
+                                    <TextBlock Text="Update yt-dlp Now" FontWeight="SemiBold" />
+                                </Button>
+
+                                <Button x:Name="SettingsUpdateFfmpegBtn"
+                                        Click="SettingsUpdateFfmpeg_Click"
+                                        CornerRadius="8"
+                                        Height="36"
+                                        Padding="16,0">
+                                    <TextBlock Text="Update FFmpeg Now" FontWeight="SemiBold" />
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
 
         </Grid>
     </Grid>
