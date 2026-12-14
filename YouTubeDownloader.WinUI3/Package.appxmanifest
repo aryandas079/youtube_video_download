@@ -9,7 +9,7 @@
   <Identity
     Name="aryandas.HazeMediaDownload"
     Publisher="CN=9FA4E46E-AD2E-4E91-9066-830E5AA934BC"
-    Version="1.0.2.0"
+    Version="1.1.0.0"
     ProcessorArchitecture="x64" />
 
   <mp:PhoneIdentity PhoneProductId="9a6d8402-3d48-4dda-b4ed-64f414f2d895" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
