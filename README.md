@@ -1,9 +1,18 @@
+
 # Haze Media Download
 
 > A clean, fast **Windows Desktop App (C# + WinUI 3)** and **Python CLI** powered by `yt-dlp` and `FFmpeg` to download videos, lossless high-resolution audio, and full playlists from **1,750+ supported websites**.
 
 <p align="center">
-  <img src="docs/home.png" alt="Haze Media Download Homepage" width="760" />
+  <a href="https://apps.microsoft.com/detail/9PGM0RG90D96">
+    <img src="https://get.microsoft.com/images/en-us%20dark.svg"
+         alt="Get Media Downloader from Microsoft Store"
+         width="220"/>
+  </a>
+</p>
+
+<p align="center">
+  <img src="docs/home.png" alt="Haze Media Download Homepage" width="760"/>
 </p>
 
 [![Author](https://img.shields.io/badge/Author-Aryan%20Das-2E6F40?style=for-the-badge)](https://github.com/aryandas079)
@@ -85,14 +94,28 @@ youtube_video_download/
 
 ---
 
+
 ## Installation (End Users)
 
-Download the latest release from [GitHub Releases](https://github.com/aryandas079/youtube_video_download/releases):
+### Microsoft Store (Recommended)
 
-1. **Portable ZIP (`HazeMediaDownload-v1.0.2-win-x64.zip`)** *(Recommended)*:
+Download Media Downloader directly from the Microsoft Store for easy installation and automatic application updates.
+
+<a href="https://apps.microsoft.com/detail/9PGM0RG90D96">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg"
+       alt="Get Media Downloader from Microsoft Store"
+       width="220"/>
+</a>
+
+### GitHub Releases
+
+Alternatively, download from [GitHub Releases](https://github.com/aryandas079/youtube_video_download/releases).
+
+1. **Portable ZIP (`HazeMediaDownload-v1.0.2-win-x64.zip`)**:
    - Extract the archive and run `HazeMediaDownload.exe` directly — no Python, .NET runtime, or certificate setup required.
+
 2. **MSIX Installer (`HazeMediaDownload_1.0.2.0_x64.msix`)**:
-   - For local installation outside the Microsoft Store, run `Install_HazeMediaDownload_MSIX.bat` as Administrator (installs `YouTubeDownloader.cer` into `LocalMachine\Root` & `LocalMachine\TrustedPeople` and installs the `.msix`).
+   - For local installation outside the Microsoft Store, run `Install_HazeMediaDownload_MSIX.bat` as Administrator.
 
 ---
 
