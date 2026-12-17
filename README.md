@@ -4,14 +4,14 @@
 
 <a href="https://apps.microsoft.com/detail/9PGM0RG90D96"><img height="52" src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Download from the Microsoft Store" /></a>
 
-<a href="https://github.com/aryandas079/youtube_video_download/releases/latest"><img src="https://img.shields.io/github/v/release/aryandas079/youtube_video_download?label=release&color=2E7D4F" alt="Latest release" /></a>
-<a href="https://github.com/aryandas079/youtube_video_download/blob/main/LICENSE"><img src="https://img.shields.io/github/license/aryandas079/youtube_video_download?color=0A74C9" alt="License" /></a>
+<a href="https://github.com/aryandas079/Haze_Media_Downloader/releases/latest"><img src="https://img.shields.io/github/v/release/aryandas079/Haze_Media_Downloader?label=release&color=2E7D4F" alt="Latest release" /></a>
+<a href="https://github.com/aryandas079/Haze_Media_Downloader/blob/main/LICENSE"><img src="https://img.shields.io/github/license/aryandas079/Haze_Media_Downloader?color=0A74C9" alt="License" /></a>
 <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0A74C9" alt="Windows 10 and 11" />
 <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10" />
 <img src="https://img.shields.io/badge/UI-WinUI%203-0A74C9" alt="WinUI 3" />
-<a href="https://github.com/aryandas079/youtube_video_download"><img src="https://img.shields.io/badge/stars-give%20a%20star-C9A400?logo=github&logoColor=white" alt="Give a star" /></a>
+<a href="https://github.com/aryandas079/Haze_Media_Downloader"><img src="https://img.shields.io/badge/stars-give%20a%20star-C9A400?logo=github&logoColor=white" alt="Give a star" /></a>
 
-<img width="100%" src="https://raw.githubusercontent.com/aryandas079/youtube_video_download/main/docs/home.png" alt="Haze Media Downloader home screen" />
+<img width="100%" src="https://raw.githubusercontent.com/aryandas079/Haze_Media_Downloader/main/docs/home.png" alt="Haze Media Downloader home screen" />
 
 ---
 
@@ -38,12 +38,14 @@
 
 <a href="https://apps.microsoft.com/detail/9PGM0RG90D96"><img height="48" src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get Haze Media Downloader from the Microsoft Store" /></a>
 
-**GitHub Releases.** Grab the latest from the [releases page](https://github.com/aryandas079/youtube_video_download/releases/latest):
+**GitHub Releases.** Grab the latest from the [releases page](https://github.com/aryandas079/Haze_Media_Downloader/releases/latest):
 
-| File | Use it when |
+| Download | Use it when |
 |:--|:--|
-| `HazeMediaDownload-v1.1.1-win-x64.zip` | You want a portable app. Extract it and run `HazeMediaDownload.exe`. No Python, .NET runtime or certificate setup needed. |
-| `HazeMediaDownload_1.1.1.0_x64.msix` | You want a proper install outside the Store. Run `Install_HazeMediaDownload_MSIX.bat` as Administrator. |
+| **Portable ZIP** (`HazeMediaDownload-<version>-win-x64.zip`) | You want a portable app. Extract it and run `HazeMediaDownload.exe`. No Python, .NET runtime or certificate setup needed. |
+| **MSIX installer** (`HazeMediaDownload_<version>_x64.msix`) | You want to install outside the Microsoft Store. Run `Install_HazeMediaDownload_MSIX.bat` as Administrator. |
+
+Pick the files from the latest release; `<version>` is the release number.
 
 ---
 
