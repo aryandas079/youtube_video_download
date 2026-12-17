@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-title YouTube Downloader
+title Haze Media Downloader
 cd /d "%~dp0"
 
 :: 1. Prefer local .venv if available and SSL works

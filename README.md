@@ -53,13 +53,13 @@
 
 ```powershell
 # build and run
-dotnet build YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj -p:Platform=x64 -c Release
-dotnet run --project YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj -p:Platform=x64 -c Release
+dotnet build HazeMediaDownloader.WinUI3\HazeMediaDownloader.WinUI3.csproj -p:Platform=x64 -c Release
+dotnet run --project HazeMediaDownloader.WinUI3\HazeMediaDownloader.WinUI3.csproj -p:Platform=x64 -c Release
 ```
 
 ```powershell
 # publish a standalone portable build
-dotnet publish YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj `
+dotnet publish HazeMediaDownloader.WinUI3\HazeMediaDownloader.WinUI3.csproj `
   -c Release -r win-x64 --self-contained true `
   -p:Platform=x64 -p:PublishReadyToRun=true -p:WindowsPackageType=None `
   -o .\Release\exe
@@ -69,7 +69,7 @@ dotnet publish YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj `
 
 ## Command-line version
 
-Prefer the terminal? Double-click `run.bat` (or `YouTube_Downloader.bat`). It finds a Python install with working SSL, or falls back to a standalone `yt-dlp.exe`. You can also run it directly:
+Prefer the terminal? Double-click `run.bat`. It finds a Python install with working SSL, or falls back to a standalone `yt-dlp.exe`. You can also run it directly:
 
 ```bash
 python download.py
@@ -81,7 +81,7 @@ python download.py
 
 ```text
 .
-├── YouTubeDownloader.WinUI3/    WinUI 3 desktop app
+├── HazeMediaDownloader.WinUI3/  WinUI 3 desktop app
 │   ├── Services/                DownloaderService.cs: yt-dlp + FFmpeg engine, auto-update, progress parser
 │   ├── Assets/                  icons, tiles and supported_sites.txt
 │   ├── MainWindow.xaml(.cs)     Downloader, Library, About and Settings views
@@ -99,7 +99,7 @@ python download.py
 
 Made by **Aryan Das**, an electrical engineering student at NIT Silchar who builds open-source Windows and Android apps.
 
-[GitHub](https://github.com/aryandas079) · [LinkedIn](https://www.linkedin.com/in/iam-aryandas) · [Instagram](https://www.instagram.com/iam_aryandas) · [Privacy policy](PRIVACY.md)
+[GitHub](https://github.com/aryandas079) · [LinkedIn](https://www.linkedin.com/in/iam-aryandas) · [Instagram](https://www.instagram.com/iam_aryandas) · [Privacy policy](PRIVACY.md) · [Third-party notices](THIRD-PARTY.md)
 
 ## Disclaimer
 

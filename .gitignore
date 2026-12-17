@@ -2,9 +2,9 @@ ffmpeg.exe
 ffplay.exe 
 ffprobe.exe
 
-YouTubeDownloader.WinUI3/bin/
-YouTubeDownloader.WinUI3/obj/
-YouTubeDownloader.WinUI3/tools/
+HazeMediaDownloader.WinUI3/bin/
+HazeMediaDownloader.WinUI3/obj/
+HazeMediaDownloader.WinUI3/tools/
 YouTubeDownloaderApp/
 __pycache__/
 downloads/

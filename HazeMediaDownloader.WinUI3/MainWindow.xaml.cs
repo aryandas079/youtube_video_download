@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.UI;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -59,6 +60,15 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 620));
+        AppWindow.Changed += (_, args) =>
+        {
+            if (!args.DidSizeChange) return;
+            var size = AppWindow.Size;
+            var w = Math.Max(760, size.Width);
+            var h = Math.Max(520, size.Height);
+            if (w != size.Width || h != size.Height)
+                AppWindow.Resize(new Windows.Graphics.SizeInt32(w, h));
+        };
 
         var icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
         if (File.Exists(icoPath))
@@ -910,7 +920,7 @@ public sealed partial class MainWindow : Window
     private async void CopyLogButton_Click(object sender, RoutedEventArgs e)
     {
         var ver = await _downloader.GetYtDlpVersionAsync();
-        var logText = $"Haze Media Download Log\nyt-dlp: {ver}\nOS: {Environment.OSVersion}\n\n{FullLogTextBox.Text}";
+        var logText = $"Haze Media Downloader Log\nyt-dlp: {ver}\nOS: {Environment.OSVersion}\n\n{FullLogTextBox.Text}";
         var dataPackage = new DataPackage();
         dataPackage.SetText(logText);
         Clipboard.SetContent(dataPackage);
