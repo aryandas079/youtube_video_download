@@ -42,8 +42,8 @@
 
 | File | Use it when |
 |:--|:--|
-| `HazeMediaDownload-v1.0.2-win-x64.zip` | You want a portable app. Extract it and run `HazeMediaDownload.exe`. No Python, .NET runtime or certificate setup needed. |
-| `HazeMediaDownload_1.0.2.0_x64.msix` | You want a proper install outside the Store. Run `Install_HazeMediaDownload_MSIX.bat` as Administrator. |
+| `HazeMediaDownload-v1.1.1-win-x64.zip` | You want a portable app. Extract it and run `HazeMediaDownload.exe`. No Python, .NET runtime or certificate setup needed. |
+| `HazeMediaDownload_1.1.1.0_x64.msix` | You want a proper install outside the Store. Run `Install_HazeMediaDownload_MSIX.bat` as Administrator. |
 
 ---
 
