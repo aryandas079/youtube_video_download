@@ -1,162 +1,106 @@
+# Haze Media Downloader
 
-# Haze Media Download
+**Video, lossless audio and full playlists from 1,750+ sites.** A fast, clean Windows app built with C# and WinUI 3 on top of yt-dlp and FFmpeg, with a Python command-line version for the terminal.
 
-> A clean, fast **Windows Desktop App (C# + WinUI 3)** and **Python CLI** powered by `yt-dlp` and `FFmpeg` to download videos, lossless high-resolution audio, and full playlists from **1,750+ supported websites**.
+<a href="https://apps.microsoft.com/detail/9PGM0RG90D96"><img height="52" src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Download from the Microsoft Store" /></a>
 
-<p align="center">
-  <a href="https://apps.microsoft.com/detail/9PGM0RG90D96">
-    <img src="https://get.microsoft.com/images/en-us%20dark.svg"
-         alt="Get Media Downloader from Microsoft Store"
-         width="220"/>
-  </a>
-</p>
+<a href="https://github.com/aryandas079/youtube_video_download/releases/latest"><img src="https://img.shields.io/github/v/release/aryandas079/youtube_video_download?label=release&color=2E7D4F" alt="Latest release" /></a>
+<a href="https://github.com/aryandas079/youtube_video_download/blob/main/LICENSE"><img src="https://img.shields.io/github/license/aryandas079/youtube_video_download?color=0A74C9" alt="License" /></a>
+<img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0A74C9" alt="Windows 10 and 11" />
+<img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10" />
+<img src="https://img.shields.io/badge/UI-WinUI%203-0A74C9" alt="WinUI 3" />
+<a href="https://github.com/aryandas079/youtube_video_download"><img src="https://img.shields.io/badge/stars-give%20a%20star-C9A400?logo=github&logoColor=white" alt="Give a star" /></a>
 
-<p align="center">
-  <img src="docs/home.png" alt="Haze Media Download Homepage" width="760"/>
-</p>
-
-[![Author](https://img.shields.io/badge/Author-Aryan%20Das-2E6F40?style=for-the-badge)](https://github.com/aryandas079)
-[![WinUI 3](https://img.shields.io/badge/UI-C%23%20%2F%20WinUI%203-0078D4?style=for-the-badge&logo=dotnet&logoColor=white)](https://learn.microsoft.com/windows/apps/winui/winui3/)
-[![Engine](https://img.shields.io/badge/Engine-yt--dlp-red?style=for-the-badge)](https://github.com/yt-dlp/yt-dlp)
-[![FFmpeg](https://img.shields.io/badge/FFmpeg-Auto--Managed-007808?style=for-the-badge&logo=ffmpeg&logoColor=white)](https://ffmpeg.org/)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20(x64)-555555?style=for-the-badge)](https://www.microsoft.com/windows)
+<img width="100%" src="https://raw.githubusercontent.com/aryandas079/youtube_video_download/main/docs/home.png" alt="Haze Media Downloader home screen" />
 
 ---
 
-## Author & Links
+## Features
 
-**Aryan Das** — *Creator & Developer*
-
-- **LinkedIn**: [@iam-aryandas](https://www.linkedin.com/in/iam-aryandas)
-- **GitHub**: [@aryandas079](https://github.com/aryandas079)
-- **Instagram**: [@iam_aryandas](https://www.instagram.com/iam_aryandas)
-- **Privacy Policy**: [PRIVACY.md](PRIVACY.md)
-
----
-
-## Key Features (Windows Desktop App)
-
-- **Clean Fluent UI + System Accent Support**: Built natively with C# and **WinUI 3** (.NET 10, ReadyToRun precompiled). Respects your Windows device accent color across tabs, buttons, and progress indicators.
-- **Appearance & Theme Modes (`Settings` Tab)**:
-  - **Light**, **Dark**, and **Tinted (System Accent)** themes persisted across sessions.
-- **1,750+ Supported Websites (`Other Sites` Dropdown)**:
-  - Searchable dropdown populated from `yt-dlp --list-extractors` ([supported_sites.txt](YouTubeDownloader.WinUI3/Assets/supported_sites.txt)) to download from hundreds of video and audio platforms.
-- **Format & Quality Customizer**:
-  - **Video**: `.mp4`, `.mkv`, `.webm`, `.mov`, `.avi`, `.mp4 (HEVC / H.265)` across **Best Available**, `4320p (8K)`, `2160p (4K)`, `1440p (2K)`, `1080p`, `720p`, `480p`, `360p`, `240p`, and `144p`.
-  - **Audio**: `.mp3`, `.wav`, `.flac`, `.m4a`, `.aac`, `.opus`, `.ogg` with configurable **Bit Depth** (`32-bit`, `24-bit`, `16-bit`, `12-bit`) and **Sample Rate** (`192 kHz` down to `22.05 kHz`).
-  - **Playlists**: Download entire playlists as Video or Audio using your chosen format settings.
-  - **Smart Fallback Prompt**: If a selected resolution or format isn't available for a link, prompts to switch to default settings and retry immediately.
-- **Live Download Card**: Shows file name, percentage completion, progress bar, downloaded/remaining size, internet speed, **Pause / Resume** (`--continue`), and **Cancel**.
-- **Built-in `Library` Tab**: Browse downloaded media in your folder, **Open** files directly, **Delete** with confirmation, or **Open Folder** in Explorer.
-- **Auto-Updating Engines & Diagnostics**:
-  - Silent **24-hour background auto-update** for `yt-dlp.exe` stored in `%LocalAppData%\MediaDownloader\tools\` (works in both portable `.exe` and MSIX installs).
-  - Automatic `FFmpeg` + `ffprobe` staging/download into `%LocalAppData%\MediaDownloader\tools\`.
-  - Manual **Update yt-dlp Now** and **Update FFmpeg Now** buttons in **Settings**.
-  - **Download Error Card**: Surfaces actual `yt-dlp` error output with an expandable **Full yt-dlp Log** and a one-click **Copy Log** button.
-- **`About` (`i`) Tab**: Short app overview, developer socials, **Star us on GitHub**, and **More Apps by `aryandas` on Microsoft Store**.
+| | |
+|:--|:--|
+| **Native Fluent UI** | Built with WinUI 3 on .NET 10. Follows your Windows accent colour. Light, Dark and Tinted themes are remembered between sessions. |
+| **1,750+ sites** | A searchable dropdown of every site yt-dlp supports, so you are not limited to one platform. |
+| **Video quality** | MP4, MKV, WebM, MOV, AVI and HEVC (H.265), from 144p up to 8K. |
+| **Lossless audio** | MP3, WAV, FLAC, M4A, AAC, Opus and OGG, with your choice of bit depth and sample rate (up to 192 kHz). |
+| **Playlists** | Download a whole playlist as video or audio with the format you picked. |
+| **Smart fallback** | If a resolution or format is not available for a link, the app offers to retry with sensible defaults. |
+| **Live download card** | File name, progress, size left, speed, plus Pause, Resume and Cancel. |
+| **Library tab** | Browse what you downloaded, open a file, reveal it in Explorer, or delete it with confirmation. |
+| **Self-maintaining** | yt-dlp updates itself in the background every 24 hours and FFmpeg is fetched on first run. Both can also be updated by hand from Settings. |
+| **Readable errors** | If a download fails, the real yt-dlp log is one click away, with a copy button for bug reports. |
 
 ---
 
-## Project Structure
+## Install
 
-```text
-youtube_video_download/
-├── docs/
-│   └── home.png                               # In-app homepage screenshot
-│
-├── YouTubeDownloader.WinUI3/                  # C# WinUI 3 Desktop App (HazeMediaDownload)
-│   ├── Assets/
-│   │   ├── app.ico                            # Multi-resolution application icon
-│   │   ├── app.png                            # Original logo image
-│   │   ├── app_logo.png                       # Transparent blended UI logo
-│   │   ├── Square44x44Logo.png                # Transparent MSIX tile assets
-│   │   ├── Square150x150Logo.png
-│   │   ├── Wide310x150Logo.png
-│   │   ├── StoreLogo.png
-│   │   ├── SplashScreen.png
-│   │   └── supported_sites.txt                # 1,750+ yt-dlp supported sites
-│   ├── Services/
-│   │   └── DownloaderService.cs               # yt-dlp + FFmpeg engine, auto-update & progress parser
-│   ├── App.xaml / App.xaml.cs                 # App entry point & XamlControlsResources
-│   ├── MainWindow.xaml / .cs                  # Downloader, Library, About & Settings views + theming
-│   ├── Package.appxmanifest                   # MSIX & Microsoft Store identity manifest
-│   ├── app.manifest                           # Windows DPI & compatibility manifest
-│   └── YouTubeDownloader.WinUI3.csproj
-│
-├── download.py                                # Python CLI downloader (with standalone yt-dlp fallback)
-├── run.bat                                    # Windows 1-click CLI launcher (auto-selects working SSL Python)
-├── YouTube_Downloader.bat                     # Alternative Windows 1-click CLI launcher
-├── PRIVACY.md                                 # Privacy policy
-├── LICENSE
-├── .gitignore
-└── README.md
-```
+**Microsoft Store (recommended).** Installs in one click and updates automatically.
+
+<a href="https://apps.microsoft.com/detail/9PGM0RG90D96"><img height="48" src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get Haze Media Downloader from the Microsoft Store" /></a>
+
+**GitHub Releases.** Grab the latest from the [releases page](https://github.com/aryandas079/youtube_video_download/releases/latest):
+
+| File | Use it when |
+|:--|:--|
+| `HazeMediaDownload-v1.0.2-win-x64.zip` | You want a portable app. Extract it and run `HazeMediaDownload.exe`. No Python, .NET runtime or certificate setup needed. |
+| `HazeMediaDownload_1.0.2.0_x64.msix` | You want a proper install outside the Store. Run `Install_HazeMediaDownload_MSIX.bat` as Administrator. |
 
 ---
 
+## Build from source
 
-## Installation (End Users)
+**You need:** the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Windows 10 (1809+) or Windows 11 (x64). FFmpeg and ffprobe download themselves on first run if they are not bundled.
 
-### Microsoft Store (Recommended)
-
-Download Media Downloader directly from the Microsoft Store for easy installation and automatic application updates.
-
-<a href="https://apps.microsoft.com/detail/9PGM0RG90D96">
-  <img src="https://get.microsoft.com/images/en-us%20dark.svg"
-       alt="Get Media Downloader from Microsoft Store"
-       width="220"/>
-</a>
-
-### GitHub Releases
-
-Alternatively, download from [GitHub Releases](https://github.com/aryandas079/youtube_video_download/releases).
-
-1. **Portable ZIP (`HazeMediaDownload-v1.0.2-win-x64.zip`)**:
-   - Extract the archive and run `HazeMediaDownload.exe` directly — no Python, .NET runtime, or certificate setup required.
-
-2. **MSIX Installer (`HazeMediaDownload_1.0.2.0_x64.msix`)**:
-   - For local installation outside the Microsoft Store, run `Install_HazeMediaDownload_MSIX.bat` as Administrator.
-
----
-
-## Build & Publish from Source
-
-### Prerequisites
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (or newer)
-- Windows 10 (1809+) or Windows 11 (`x64`)
-- `ffmpeg.exe` and `ffprobe.exe` (auto-downloaded on first run if not bundled)
-
-### Build & Run
 ```powershell
+# build and run
 dotnet build YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj -p:Platform=x64 -c Release
 dotnet run --project YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj -p:Platform=x64 -c Release
 ```
 
-### Publish Standalone Portable `.exe`
 ```powershell
+# publish a standalone portable build
 dotnet publish YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj `
-  -c Release `
-  -r win-x64 `
-  --self-contained true `
-  -p:Platform=x64 `
-  -p:PublishReadyToRun=true `
-  -p:WindowsPackageType=None `
-  -o ".\Release\exe"
+  -c Release -r win-x64 --self-contained true `
+  -p:Platform=x64 -p:PublishReadyToRun=true -p:WindowsPackageType=None `
+  -o .\Release\exe
 ```
 
 ---
 
-## Python CLI Usage (`download.py`)
+## Command-line version
 
-If you prefer the terminal interface:
-1. Double-click `YouTube_Downloader.bat` or `run.bat` (automatically detects a Python interpreter with working SSL, or falls back to standalone `yt-dlp.exe`).
-2. Or run directly:
-   ```powershell
-   python download.py
-   ```
+Prefer the terminal? Double-click `run.bat` (or `YouTube_Downloader.bat`). It finds a Python install with working SSL, or falls back to a standalone `yt-dlp.exe`. You can also run it directly:
+
+```bash
+python download.py
+```
 
 ---
 
+## Project layout
+
+```text
+.
+├── YouTubeDownloader.WinUI3/    WinUI 3 desktop app
+│   ├── Services/                DownloaderService.cs: yt-dlp + FFmpeg engine, auto-update, progress parser
+│   ├── Assets/                  icons, tiles and supported_sites.txt
+│   ├── MainWindow.xaml(.cs)     Downloader, Library, About and Settings views
+│   └── Package.appxmanifest     MSIX and Microsoft Store identity
+├── download.py                  Python command-line downloader
+├── run.bat                      one-click launcher for the CLI
+├── docs/                        screenshots
+├── PRIVACY.md
+└── LICENSE
+```
+
+---
+
+## About
+
+Made by **Aryan Das**, an electrical engineering student at NIT Silchar who builds open-source Windows and Android apps.
+
+[GitHub](https://github.com/aryandas079) · [LinkedIn](https://www.linkedin.com/in/iam-aryandas) · [Instagram](https://www.instagram.com/iam_aryandas) · [Privacy policy](PRIVACY.md)
+
 ## Disclaimer
 
-This tool is created for personal, non-commercial, and educational archival purposes. Please respect content creators and copyright laws, and follow the terms of service of the platforms you download from.
+This tool is for personal, non-commercial and educational archival use. Respect content creators and copyright law, and follow the terms of service of every platform you download from.
