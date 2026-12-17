@@ -69,7 +69,7 @@ dotnet publish YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj `
 
 ## Command-line version
 
-Prefer the terminal? Double-click `run.bat` (or `YouTube_Downloader.bat`). It finds a Python install with working SSL, or falls back to a standalone `yt-dlp.exe`. You can also run it directly:
+Prefer the terminal? Double-click `run.bat`. It finds a Python install with working SSL, or falls back to a standalone `yt-dlp.exe`. You can also run it directly:
 
 ```bash
 python download.py
