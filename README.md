@@ -99,7 +99,7 @@ python download.py
 
 Made by **Aryan Das**, an electrical engineering student at NIT Silchar who builds open-source Windows and Android apps.
 
-[GitHub](https://github.com/aryandas079) · [LinkedIn](https://www.linkedin.com/in/iam-aryandas) · [Instagram](https://www.instagram.com/iam_aryandas) · [Privacy policy](PRIVACY.md)
+[GitHub](https://github.com/aryandas079) · [LinkedIn](https://www.linkedin.com/in/iam-aryandas) · [Instagram](https://www.instagram.com/iam_aryandas) · [Privacy policy](PRIVACY.md) · [Third-party notices](THIRD-PARTY.md)
 
 ## Disclaimer
 
