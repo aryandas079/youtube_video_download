@@ -53,13 +53,13 @@
 
 ```powershell
 # build and run
-dotnet build YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj -p:Platform=x64 -c Release
-dotnet run --project YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj -p:Platform=x64 -c Release
+dotnet build HazeMediaDownloader.WinUI3\HazeMediaDownloader.WinUI3.csproj -p:Platform=x64 -c Release
+dotnet run --project HazeMediaDownloader.WinUI3\HazeMediaDownloader.WinUI3.csproj -p:Platform=x64 -c Release
 ```
 
 ```powershell
 # publish a standalone portable build
-dotnet publish YouTubeDownloader.WinUI3\YouTubeDownloader.WinUI3.csproj `
+dotnet publish HazeMediaDownloader.WinUI3\HazeMediaDownloader.WinUI3.csproj `
   -c Release -r win-x64 --self-contained true `
   -p:Platform=x64 -p:PublishReadyToRun=true -p:WindowsPackageType=None `
   -o .\Release\exe
@@ -81,7 +81,7 @@ python download.py
 
 ```text
 .
-├── YouTubeDownloader.WinUI3/    WinUI 3 desktop app
+├── HazeMediaDownloader.WinUI3/  WinUI 3 desktop app
 │   ├── Services/                DownloaderService.cs: yt-dlp + FFmpeg engine, auto-update, progress parser
 │   ├── Assets/                  icons, tiles and supported_sites.txt
 │   ├── MainWindow.xaml(.cs)     Downloader, Library, About and Settings views
